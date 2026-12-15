@@ -1,509 +1,458 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
+import { useCart, type AddCartItemInput } from "@/components/cart-provider";
+import { useStore } from "@/components/store-provider";
+import {
+  STORE_CATEGORIES,
+  buildWhatsAppLink,
+  formatCOP,
+  getProductGallery,
+  type PreparacionOption,
+  type ProductTag,
+  type StoreProduct,
+} from "@/lib/store-data";
+import { toast } from "@/hooks/use-toast";
+import { EXPLORE_FULL_MENU_EVENT } from "@/lib/utils";
+import DishImageCarousel from "@/components/dish-image-carousel";
+import DishModalContent from "@/components/dish-modal-layout";
+import PreparationSelector from "@/components/preparation-selector";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
-  DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import { FaPlus, FaUtensils, FaStar, FaFish, FaWhatsapp } from "react-icons/fa";
+import {
+  FaFire,
+  FaFish,
+  FaLeaf,
+  FaPlus,
+  FaStar,
+  FaUtensils,
+  FaWhatsapp,
+} from "react-icons/fa";
 import { GiMeat } from "react-icons/gi";
 import { MdRestaurantMenu } from "react-icons/md";
 
-interface MenuItem {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  image: string;
-  isPopular?: boolean;
-  isNew?: boolean;
-}
+const CATEGORY_ICONS: Record<string, React.ReactNode> = {
+  carta: <MdRestaurantMenu className="w-4 h-4" aria-hidden="true" />,
+  almuerzos: <FaUtensils className="w-4 h-4" aria-hidden="true" />,
+  especiales: <FaStar className="w-4 h-4" aria-hidden="true" />,
+  pescados: <FaFish className="w-4 h-4" aria-hidden="true" />,
+  mariscos: <FaFish className="w-4 h-4" aria-hidden="true" />,
+  picadas: <GiMeat className="w-4 h-4" aria-hidden="true" />,
+  "menu-dia": <MdRestaurantMenu className="w-4 h-4" aria-hidden="true" />,
+  corrientes: <FaUtensils className="w-4 h-4" aria-hidden="true" />,
+  parrilla: <FaFire className="w-4 h-4" aria-hidden="true" />,
+  chuletas: <GiMeat className="w-4 h-4" aria-hidden="true" />,
+  principios: <FaLeaf className="w-4 h-4" aria-hidden="true" />,
+};
 
-interface MenuCategory {
-  id: string;
-  name: string;
-  icon: React.ReactNode;
-  items: MenuItem[];
-}
+function renderTagBadge(tag?: ProductTag) {
+  if (!tag) return null;
 
-const menuData: MenuCategory[] = [
-  {
-    id: "carta",
-    name: "Platos Carta",
-    icon: <MdRestaurantMenu className="w-4 h-4" />,
-    items: [
-      {
-        id: "carta-1",
-        name: "Bandeja Paisa",
-        description:
-          "600g de suavidad extrema, madurada y sellada a la brasa viva con chimichurri casero.",
-        price: 22000,
-        image: "/img/bandejapaisa.jpg",
-        isPopular: true,
-      },
-      {
-        id: "carta-2",
-        name: "Costilla carta",
-        description:
-          "450g de carne de res premium con papas rústicas y ensalada fresca.",
-        price: 18000,
-        image: "/img/bandejacostilla.jpg",
-      },
-      {
-        id: "carta-3",
-        name: "Toston",
-        description:
-          "Costillas de cerdo bañadas en salsa BBQ ahumada, cocidas lentamente por 8 horas.",
-        price: 15000,
-        image: "/img/toston.jpg",
-        isNew: true,
-      },
-      {
-        id: "carta-4",
-        name: "Siera carta",
-        description:
-          "350g de lomo fino sellado al carbón con reducción de vino tinto.",
-        price: 28000,
-        image: "/img/sierra carta.jpg",
-      },
-      {
-        id: "carta-5",
-        name: "Tilapia carta",
-        description:
-          "Para compartir: chorizos, morcilla, carne, pollo, cerdo y guarniciones.",
-        price: 115000,
-        image: "/img/tilapia.jpg",
-        isPopular: true,
-      },
-      {
-        id: "carta-6",
-        name: "ceviche",
-        description:
-          "300g de entraña jugosa con papas al horno y vegetales grillados.",
-        price: 52000,
-        image: "/img/ceviche.jpg",
-      },
-    ],
-  },
-  {
-    id: "especiales",
-    name: "Platos Especiales",
-    icon: <FaStar className="w-4 h-4" />,
-    items: [
-      {
-        id: "esp-1",
-        name: "Biste a Caballo",
-        description:
-          "1kg de corte premium con hueso, madurado 28 días. Ideal para 2 personas.",
-        price: 180000,
-        image: "/img/bistcaballo.jpg",
-        isPopular: true,
-      },
-      {
-        id: "esp-2",
-        name: "Chorizo",
-        description:
-          "Lo mejor de nuestra parrilla para 4 personas con todos los cortes premium.",
-        price: 220000,
-        image: "/img/chorizo.jpg",
-      },
-      {
-        id: "esp-3",
-        name: "Arroz Antorcha",
-        description:
-          "Arroz tradicional con carnes mixtas, chorizo y verduras, servido en cazuela de barro.",
-        price: 38000,
-        image:
-          "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/arrozantorcha-25Vl8zyEgQxZrGDzafdHwiMW30ajEB.jpg",
-        isNew: true,
-      },
-      {
-        id: "esp-4",
-        name: "Chicharron",
-        description:
-          "800g de T-Bone madurado con mantequilla de hierbas y papas trufadas.",
-        price: 145000,
-        image: "/img/chicharon.jpg",
-      },
-    ],
-  },
-  {
-    id: "corrientes",
-    name: "Platos Corrientes",
-    icon: <FaUtensils className="w-4 h-4" />,
-    items: [
-      {
-        id: "corr-1",
-        name: "Almuerzo Ejecutivo",
-        description:
-          "Sopa del día, arroz, proteína a elección, ensalada y jugo natural.",
-        price: 18000,
-        image:
-          "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&h=600&fit=crop",
-        isPopular: true,
-      },
-      {
-        id: "corr-2",
-        name: "Chuleton",
-        description:
-          "Frijoles, arroz, chicharrón, carne molida, chorizo, huevo, aguacate y arepa.",
-        price: 25000,
-        image: "/img/chuleton.jpg",
-      },
-      {
-        id: "corr-3",
-        name: "Pollo ensalsa",
-        description:
-          "Medio pollo marinado y asado al carbón con papas y ensalada.",
-        price: 28000,
-        image: "/img/polloensalsa.jpg",
-      },
-      {
-        id: "corr-4",
-        name: "Rollito de carne",
-        description:
-          "Frijoles con chicharrón, costilla, plátano maduro y arroz.",
-        price: 22000,
-        image: "/img/rolode carne.jpg",
-      },
-      {
-        id: "corr-5",
-        name: "Sancocho de Gallina",
-        description:
-          "Tradicional sancocho con gallina criolla, papa, yuca y plátano.",
-        price: 24000,
-        image:
-          "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&h=600&fit=crop",
-        isNew: true,
-      },
-    ],
-  },
-  {
-    id: "mariscos",
-    name: "Mariscos",
-    icon: <FaFish className="w-4 h-4" />,
-    items: [
-      {
-        id: "mar-1",
-        name: "Pargo",
-        description:
-          "Filete de salmón ahumado en madera de cerezo con puré de coliflor.",
-        price: 48000,
-        image: "/img/pargo.jpg",
-        isPopular: true,
-      },
-      {
-        id: "mar-2",
-        name: "Camarones al Ajillo",
-        description:
-          "Camarones gigantes salteados en aceite de oliva, ajo y guindilla.",
-        price: 52000,
-        image:
-          "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop",
-      },
-      {
-        id: "mar-3",
-        name: "Cazuela de Mariscos",
-        description:
-          "Camarones, calamares, pulpo y pescado en salsa de coco con arroz.",
-        price: 58000,
-        image: "/img/casuela.jpg",
-        isNew: true,
-      },
-      {
-        id: "mar-4",
-        name: "Trucha ensalsa",
-        description:
-          "Trucha fresca de río sellada al carbón con limón y hierbas finas.",
-        price: 42000,
-        image: "/img/truchaensaladecamaron.jpg",
-      },
-      {
-        id: "mar-5",
-        name: "Arroz con Camarones",
-        description:
-          "Arroz marinero con camarones, calamar y vegetales salteados.",
-        price: 45000,
-        image:
-          "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=800&h=600&fit=crop",
-      },
-    ],
-  },
-];
+  if (tag === "Nuevo") {
+    return (
+      <Badge className="absolute top-3 left-3 z-20 bg-accent text-accent-foreground">
+        Nuevo
+      </Badge>
+    );
+  }
+
+  if (tag === "Más Vendido") {
+    return (
+      <Badge className="absolute top-3 left-3 z-20 bg-accent text-accent-foreground">
+        <FaStar className="w-3 h-3 mr-1" aria-hidden="true" /> Más Vendido
+      </Badge>
+    );
+  }
+
+  if (tag === "Imperdible") {
+    return (
+      <Badge className="absolute top-3 left-3 z-20 bg-primary text-primary-foreground">
+        <FaFire className="w-3 h-3 mr-1" aria-hidden="true" /> Imperdible
+      </Badge>
+    );
+  }
+
+  return (
+    <Badge className="absolute top-3 left-3 z-20 bg-primary text-primary-foreground">
+      <FaStar className="w-3 h-3 mr-1" aria-hidden="true" /> {tag}
+    </Badge>
+  );
+}
 
 function MenuItemCard({
   item,
   onAddToCart,
 }: {
-  item: MenuItem
-  onAddToCart: (item: MenuItem) => void
+  item: StoreProduct;
+  onAddToCart: (cartItem: AddCartItemInput) => void;
 }) {
+  const { settings } = useStore();
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedPrep, setSelectedPrep] = useState<PreparacionOption | null>(
+    null,
+  );
+  const [cardSlideIndex, setCardSlideIndex] = useState(0);
+  const [modalSlideIndex, setModalSlideIndex] = useState(0);
+
+  const galleryImages = useMemo(() => getProductGallery(item), [item]);
+  const hasPreparaciones = Boolean(
+    item.preparaciones && item.preparaciones.length > 0,
+  );
+
+  const baseMinPrice = useMemo(() => {
+    if (hasPreparaciones && item.preparaciones) {
+      const prices = item.preparaciones
+        .map((p) => p.precio)
+        .filter((p) => p > 0);
+      if (prices.length > 0) return Math.min(...prices);
+    }
+    return item.price;
+  }, [hasPreparaciones, item.preparaciones, item.price]);
+
+  const cardPriceLabel =
+    item.priceDisplay?.trim() ||
+    (hasPreparaciones && baseMinPrice > 0
+      ? `Desde ${formatCOP(baseMinPrice)}`
+      : item.price > 0
+        ? formatCOP(item.price)
+        : "Precio por confirmar");
+
+  const hasConfirmedPrice = item.price > 0 || baseMinPrice > 0;
+  const activePrice = selectedPrep ? selectedPrep.precio : item.price || baseMinPrice;
+  const modalPriceLabel = selectedPrep
+    ? formatCOP(selectedPrep.precio)
+    : cardPriceLabel;
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (open) {
+      setModalSlideIndex(cardSlideIndex);
+    } else {
+      setSelectedPrep(null);
+    }
+  };
+
+  const handleSelectPreparation = (prep: PreparacionOption) => {
+    setSelectedPrep(prep);
+    if (prep.image) {
+      const targetIndex = galleryImages.findIndex((img) => img === prep.image);
+      if (targetIndex !== -1) {
+        setModalSlideIndex(targetIndex);
+      }
+    }
+  };
+
+  const handleCardQuickAdd = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (hasPreparaciones) {
+      setSelectedPrep(null);
+      setModalSlideIndex(cardSlideIndex);
+      setIsOpen(true);
+      return;
+    }
+    onAddToCart({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      image: galleryImages[0],
+    });
+  };
+
+  const handleModalAdd = () => {
+    if (hasPreparaciones && !selectedPrep) return;
+    onAddToCart({
+      id: selectedPrep ? `${item.id}-${selectedPrep.nombre}` : item.id,
+      name: selectedPrep ? `${item.name} - ${selectedPrep.nombre}` : item.name,
+      price: activePrice,
+      image: selectedPrep?.image || galleryImages[modalSlideIndex] || galleryImages[0],
+    });
+    setIsOpen(false);
+  };
+
+  const whatsappText = hasConfirmedPrice
+    ? selectedPrep
+      ? `Hola, quiero pedir:\n- ${item.name} - ${selectedPrep.nombre} - ${formatCOP(
+          selectedPrep.precio,
+        )}`
+      : `Hola, quiero pedir:\n- ${item.name} - ${cardPriceLabel}`
+    : `Hola, quiero consultar el precio y pedir:\n- ${item.name}`;
+
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Card className="group cursor-pointer overflow-hidden border-border/50 bg-card hover:border-primary/50 transition-all duration-300">
-          <div className="relative aspect-4/3 overflow-hidden">
-            <Image
-              src={item.image}
-              alt={item.name}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-110"
-            />
-            <div className="absolute inset-0 bg-linear-to-t from-background/90 via-background/20 to-transparent" />
-            {item.isPopular && (
-              <Badge className="absolute top-3 left-3 bg-primary text-primary-foreground">
-                <FaStar className="w-3 h-3 mr-1" /> Popular
-              </Badge>
-            )}
-            {item.isNew && (
-              <Badge className="absolute top-3 left-3 bg-accent text-accent-foreground">
-                Nuevo
-              </Badge>
-            )}
-            <div className="absolute bottom-3 left-3 right-3">
-              <h3 className="font-serif text-lg font-semibold text-foreground mb-1">
-                {item.name}
-              </h3>
-              <p className="text-primary font-bold text-xl">
-                ${item.price.toLocaleString("es-CO")}
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <Card
+        role="button"
+        tabIndex={0}
+        aria-label={`Ver detalle de ${item.name}`}
+        onClick={() => handleOpenChange(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleOpenChange(true);
+          }
+        }}
+        className="group cursor-pointer overflow-hidden border-border/50 bg-card py-0 gap-0 hover:border-primary/50 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+      >
+        <div className="relative aspect-4/3 overflow-hidden">
+          <DishImageCarousel
+            images={galleryImages}
+            alt={item.name}
+            activeIndex={cardSlideIndex}
+            onIndexChange={setCardSlideIndex}
+            zoomMode="hover"
+            aspectClassName="aspect-4/3"
+            compactControls
+          />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-background via-background/55 to-transparent z-10" />
+          <div className="pointer-events-none">{renderTagBadge(item.tag)}</div>
+
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20">
+            <h3 className="font-serif text-lg font-semibold text-foreground mb-1">
+              {item.name}
+            </h3>
+            <p className="text-neutral-300 text-xs mb-2 line-clamp-2">
+              {item.descripcion}
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className={`text-primary font-bold ${
+                  hasConfirmedPrice ? "text-xl" : "text-sm"
+                }`}
+              >
+                {cardPriceLabel}
               </p>
+              {hasConfirmedPrice && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleCardQuickAdd}
+                  className="pointer-events-auto h-8 px-2.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground shrink-0 cursor-pointer"
+                >
+                  <FaPlus className="w-3 h-3 mr-1" aria-hidden="true" /> Agregar
+                </Button>
+              )}
             </div>
           </div>
-        </Card>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md bg-card border-border">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-2xl">{item.name}</DialogTitle>
-        </DialogHeader>
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg">
-          <Image
-            src={item.image}
-            alt={item.name}
-            fill
-            className="object-cover"
+        </div>
+      </Card>
+
+      <DishModalContent
+        media={
+          <DishImageCarousel
+            images={galleryImages}
+            alt={selectedPrep ? `${item.name} - ${selectedPrep.nombre}` : item.name}
+            activeIndex={modalSlideIndex}
+            onIndexChange={setModalSlideIndex}
+            zoomMode="click"
+            resetKey={`${isOpen}-${selectedPrep?.nombre ?? ""}`}
+            aspectClassName="aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full"
+            className="rounded-xl border border-border"
           />
-        </div>
-        <p className="text-muted-foreground leading-relaxed">
-          {item.description}
-        </p>
-        <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-2xl font-bold text-primary">
-            ${item.price.toLocaleString("es-CO")}
-          </span>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <DialogClose asChild>
+        }
+        header={
+          <DialogHeader className="text-left">
+            <div className="flex flex-wrap items-center gap-2">
+              <DialogTitle className="font-serif text-2xl sm:text-3xl font-bold text-foreground">
+                {item.name}
+              </DialogTitle>
+              {item.subcategoria && (
+                <Badge
+                  variant="outline"
+                  className="text-xs border-primary/50 text-primary"
+                >
+                  {item.subcategoria}
+                </Badge>
+              )}
+              {item.tag && (
+                <Badge className="text-xs bg-primary/15 text-primary border border-primary/30">
+                  {item.tag}
+                </Badge>
+              )}
+            </div>
+          </DialogHeader>
+        }
+        details={
+          <>
+            <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+              {item.descripcion}
+            </p>
+
+            {hasPreparaciones && item.preparaciones && (
+              <PreparationSelector
+                preparaciones={item.preparaciones}
+                selectedPrep={selectedPrep}
+                onSelect={handleSelectPreparation}
+              />
+            )}
+          </>
+        }
+        actions={
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-2xl lg:text-3xl font-bold text-primary">
+              {modalPriceLabel}
+            </span>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {hasConfirmedPrice ? (
+                <Button
+                  type="button"
+                  disabled={hasPreparaciones && !selectedPrep}
+                  onClick={handleModalAdd}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <FaPlus className="w-4 h-4 mr-2" aria-hidden="true" /> Agregar
+                </Button>
+              ) : (
+                <Button
+                  disabled
+                  className="bg-primary/50 text-primary-foreground cursor-not-allowed"
+                >
+                  Por confirmar
+                </Button>
+              )}
               <Button
-                onClick={() => onAddToCart(item)}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                asChild
+                className="w-full sm:w-auto bg-[#25D366] hover:bg-[#25D366]/90 text-white cursor-pointer"
               >
-                <FaPlus className="w-4 h-4 mr-2" /> Agregar
+                <a
+                  href={buildWhatsAppLink(settings.whatsappPhone, whatsappText)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <FaWhatsapp className="w-4 h-4 mr-2" aria-hidden="true" />{" "}
+                  WhatsApp
+                </a>
               </Button>
-            </DialogClose>
-            <a
-              href={`https://wa.me/573207850354?text=${encodeURIComponent(
-                `Hola, quiero pedir:\n- ${item.name} - $${item.price.toLocaleString(
-                  "es-CO",
-                )}`,
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Button className="bg-[#25D366] hover:bg-[#25D366]/90 text-white">
-                <FaWhatsapp className="w-4 h-4 mr-2" /> WhatsApp
-              </Button>
-            </a>
+            </div>
           </div>
-        </div>
-      </DialogContent>
+        }
+      />
     </Dialog>
   );
 }
 
 export default function MenuSection() {
-  const [activeTab, setActiveTab] = useState("carta");
-  const [cartItems, setCartItems] = useState<MenuItem[]>([]);
+  const [activeTab, setActiveTab] = useState("todos");
+  const { products } = useStore();
+  const { addToCart } = useCart();
 
-  const whatsappPhone = "573207850354";
-  const totalPrice = cartItems.reduce((sum, item) => sum + item.price, 0);
-  const cartMessage = cartItems.length
-    ? `Hola, quiero hacer un pedido:\n${cartItems
-        .map(
-          (item, index) => `${index + 1}. ${item.name} - $${item.price.toLocaleString("es-CO")}`,
-        )
-        .join("\n")}\nTotal: $${totalPrice.toLocaleString("es-CO")}`
-    : "Hola, quiero pedir, pero aún no he agregado ningún producto.";
-  const whatsappLink = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(
-    cartMessage,
-  )}`;
+  useEffect(() => {
+    const handleResetToAll = () => {
+      setActiveTab("todos");
+    };
+    window.addEventListener(EXPLORE_FULL_MENU_EVENT, handleResetToAll);
+    return () => {
+      window.removeEventListener(EXPLORE_FULL_MENU_EVENT, handleResetToAll);
+    };
+  }, []);
 
-  const addToCart = (item: MenuItem) => {
-    setCartItems((current) => [...current, item]);
+  const activeProducts = useMemo(
+    () => products.filter((item) => item.active !== false),
+    [products],
+  );
+
+  const handleAddItem = (cartItem: AddCartItemInput) => {
+    addToCart(cartItem);
+    toast({
+      title: "Agregado al carrito",
+      description: `${cartItem.name} se sumó a tu pedido.`,
+      duration: 3000,
+      className: "border-primary/50 bg-card text-foreground",
+    });
   };
 
   return (
-    <section id="menu" className="py-20 bg-background">
+    <section id="menu" className="scroll-mt-20 py-8 md:py-12 h-auto bg-background">
       <div className="container mx-auto px-4">
         {/* Header */}
-        <div className="text-center mb-12">
+        <div className="text-center mb-6 md:mb-8">
           <Badge
             variant="outline"
-            className="mb-4 border-primary/50 text-primary"
+            className="mb-3 border-primary/50 text-primary"
           >
-            <MdRestaurantMenu className="w-4 h-4 mr-2" /> NUESTRA CARTA
+            <MdRestaurantMenu className="w-4 h-4 mr-2" aria-hidden="true" />{" "}
+            NUESTRA CARTA
           </Badge>
-          <h2 className="font-serif text-4xl md:text-5xl font-bold text-foreground mb-4">
+          <h2 className="font-serif text-4xl md:text-5xl font-bold text-foreground mb-3">
             Menú <span className="text-primary">Completo</span>
           </h2>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            Descubre todos nuestros platos, preparados con los mejores
-            ingredientes y el sabor único de la brasa tradicional nariñense.
+          <p className="text-neutral-300 max-w-2xl mx-auto">
+            Descubre todos nuestros platos, preparados con ingredientes
+            seleccionados y el sabor tradicional de la brasa nariñense.
           </p>
-        </div>
-
-        <div className="mb-10 grid gap-6 lg:grid-cols-[1.8fr_1fr]">
-          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-            <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
-              Reserva tu pedido
-            </p>
-            <h3 className="font-serif text-3xl font-bold text-foreground mb-3">
-              Haz tu pedido por WhatsApp
-            </h3>
-            <p className="text-muted-foreground leading-relaxed">
-              Agrega tus platos favoritos al carrito y envía el pedido directamente a nuestro WhatsApp. Así podemos prepararlo rápido y con atención personalizada.
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-              {cartItems.length > 0 ? (
-                <a
-                  href={whatsappLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full sm:w-auto"
-                >
-                  <Button className="w-full sm:w-auto bg-[#25D366] hover:bg-[#25D366]/90 text-white">
-                    <FaWhatsapp className="w-4 h-4 mr-2" /> Enviar pedido
-                  </Button>
-                </a>
-              ) : (
-                <Button
-                  disabled
-                  className="w-full sm:w-auto bg-[#25D366]/70 text-white cursor-not-allowed"
-                >
-                  <FaWhatsapp className="w-4 h-4 mr-2" /> Enviar pedido
-                </Button>
-              )}
-              {cartItems.length > 0 && (
-                <Button
-                  onClick={() => setCartItems([])}
-                  className="w-full sm:w-auto border border-border bg-transparent text-foreground hover:bg-secondary/10"
-                >
-                  Vaciar carrito
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-            <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
-              Carrito de pedidos
-            </p>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-lg font-semibold text-foreground">
-                {cartItems.length} ítem{cartItems.length === 1 ? "" : "s"}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                Total
-              </span>
-            </div>
-            <div className="space-y-3 mb-4">
-              {cartItems.length > 0 ? (
-                cartItems.map((item, index) => (
-                  <div
-                    key={`${item.id}-${index}`}
-                    className="rounded-2xl border border-border/50 bg-background/60 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium text-foreground">
-                        {item.name}
-                      </span>
-                      <span className="text-sm text-primary font-semibold">
-                        ${item.price.toLocaleString("es-CO")}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Añade platos al carrito para verlos aquí.
-                </p>
-              )}
-            </div>
-            <div className="mb-4 flex flex-col gap-3">
-              {cartItems.length > 0 ? (
-                <a
-                  href={whatsappLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full"
-                >
-                  <Button className="w-full bg-[#25D366] hover:bg-[#25D366]/90 text-white">
-                    <FaWhatsapp className="w-4 h-4 mr-2" /> Enviar pedido
-                  </Button>
-                </a>
-              ) : (
-                <Button
-                  disabled
-                  className="w-full bg-[#25D366]/70 text-white cursor-not-allowed"
-                >
-                  <FaWhatsapp className="w-4 h-4 mr-2" /> Enviar pedido
-                </Button>
-              )}
-            </div>
-            <div className="rounded-2xl bg-secondary/10 p-4 text-sm text-muted-foreground">
-              El carrito se envía con el botón de WhatsApp aquí. Guarda tu pedido y confirma con un mensaje.
-            </div>
-          </div>
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="w-full flex flex-wrap justify-center gap-2 bg-transparent h-auto p-2 mb-8">
-            {menuData.map((category) => (
+          <TabsList className="w-full flex flex-wrap justify-center gap-2 bg-transparent h-auto p-2 mb-6">
+            <TabsTrigger
+              value="todos"
+              className="flex items-center gap-2 px-6 py-3 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border border-border data-[state=active]:border-primary transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            >
+              <MdRestaurantMenu className="w-4 h-4" aria-hidden="true" />
+              <span>Todos</span>
+            </TabsTrigger>
+
+            {STORE_CATEGORIES.map((category) => (
               <TabsTrigger
                 key={category.id}
                 value={category.id}
-                className="flex items-center gap-2 px-6 py-3 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border border-border data-[state=active]:border-primary transition-all"
+                className="flex items-center gap-2 px-6 py-3 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border border-border data-[state=active]:border-primary transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                {category.icon}
+                {CATEGORY_ICONS[category.id] || (
+                  <MdRestaurantMenu className="w-4 h-4" aria-hidden="true" />
+                )}
                 <span className="hidden sm:inline">{category.name}</span>
-                <span className="sm:hidden">
-                  {category.name.split(" ")[1] || category.name}
-                </span>
+                <span className="sm:hidden">{category.shortName}</span>
               </TabsTrigger>
             ))}
           </TabsList>
 
-          {menuData.map((category) => (
-            <TabsContent key={category.id} value={category.id} className="mt-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {category.items.map((item) => (
-                  <MenuItemCard
-                    key={item.id}
-                    item={item}
-                    onAddToCart={addToCart}
-                  />
-                ))}
-              </div>
-            </TabsContent>
-          ))}
+          <TabsContent value="todos" className="mt-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {activeProducts.map((item) => (
+                <MenuItemCard
+                  key={item.id}
+                  item={item}
+                  onAddToCart={handleAddItem}
+                />
+              ))}
+            </div>
+          </TabsContent>
+
+          {STORE_CATEGORIES.map((category) => {
+            const categoryItems = activeProducts.filter(
+              (item) => item.categoryId === category.id,
+            );
+            return (
+              <TabsContent
+                key={category.id}
+                value={category.id}
+                className="mt-0"
+              >
+                {categoryItems.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">
+                    No hay platos disponibles en esta categoría por el momento.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {categoryItems.map((item) => (
+                      <MenuItemCard
+                        key={item.id}
+                        item={item}
+                        onAddToCart={handleAddItem}
+                      />
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+            );
+          })}
         </Tabs>
       </div>
     </section>

@@ -1,258 +1,461 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
+import { Expand } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FaPercent, FaClock, FaWhatsapp, FaFire, FaGift } from "react-icons/fa";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  FaCheckCircle,
+  FaClock,
+  FaFire,
+  FaGift,
+  FaInfoCircle,
+  FaPercent,
+  FaWhatsapp,
+} from "react-icons/fa";
 import { MdLocalOffer } from "react-icons/md";
+import { useStore } from "@/components/store-provider";
+import { buildWhatsAppLink, type StorePromotion } from "@/lib/store-data";
+import ImageLightbox from "@/components/image-lightbox";
 
-interface Promotion {
-  id: string;
-  title: string;
-  description: string;
-  discount: string;
-  originalPrice?: number;
-  promoPrice?: number;
-  image: string;
-  validUntil: string;
-  badge: string;
-  badgeColor: "primary" | "accent" | "secondary";
-}
-
-const promotions: Promotion[] = [
-  {
-    id: "promo-1",
-    title: "2x1 en Bagre",
-    description:
-      "Todos los martes disfruta de nuestra parrillada especial al 2x1. Perfecta para compartir en familia.",
-    discount: "50%",
-    originalPrice: 220000,
-    promoPrice: 110000,
-    image: "/img/bagresalsa.jpg",
-    validUntil: "Solo Martes",
-    badge: "Oferta Estrella",
-    badgeColor: "primary",
-  },
-  {
-    id: "promo-2",
-    title: "Almuerzo Ejecutivo",
-    description:
-      "De lunes a viernes, el almuerzo ejecutivo más completo de Pasto con sopa, plato fuerte y jugo.",
-    discount: "25%",
-    originalPrice: 24000,
-    promoPrice: 18000,
-    image: "/img/menudia.jpg",
-    validUntil: "Lun - Vie 12pm-3pm",
-    badge: "Diario",
-    badgeColor: "accent",
-  },
-  {
-    id: "promo-3",
-    title: "Noche de Mariscos",
-    description:
-      "Los jueves toda la carta de mariscos con 20% de descuento. Frescura del Pacífico en tu mesa.",
-    discount: "20%",
-    image: "/img/sierra carta.jpg",
-    validUntil: "Solo Jueves",
-    badge: "Imperdible",
-    badgeColor: "secondary",
-  },
-  {
-    id: "promo-4",
-    title: "Combo Familiar",
-    description:
-      "Parrillada completa + 4 bebidas + postre para toda la familia. Ahorra más compartiendo.",
-    discount: "30%",
-    originalPrice: 280000,
-    promoPrice: 196000,
-    image: "/img/chicharon.jpg",
-    validUntil: "Fines de Semana",
-    badge: "Familiar",
-    badgeColor: "primary",
-  },
-];
-
-function PromotionCard({ promo }: { promo: Promotion }) {
+function PromotionCard({
+  promo,
+  whatsappPhone,
+  onImageClick,
+  onShowConditions,
+}: {
+  promo: StorePromotion;
+  whatsappPhone: string;
+  onImageClick: (promo: StorePromotion) => void;
+  onShowConditions: (promo: StorePromotion) => void;
+}) {
   const badgeColors = {
-    primary: "bg-primary text-primary-foreground",
-    accent: "bg-accent text-accent-foreground",
-    secondary: "bg-secondary text-secondary-foreground",
+    primary: "border-transparent bg-primary text-primary-foreground",
+    accent: "border-transparent bg-accent text-accent-foreground",
+    secondary: "border-transparent bg-secondary text-secondary-foreground",
   };
 
   return (
-    <Card className="group overflow-hidden border-border/50 bg-card hover:border-primary/50 transition-all duration-300">
-      <div className="relative aspect-video overflow-hidden">
+    <Card className="group h-full flex flex-col justify-between overflow-hidden rounded-xl border-border/50 bg-card py-0 gap-0 hover:border-primary/50 transition-all duration-300">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Ver imagen completa de ${promo.title}`}
+        onClick={() => onImageClick(promo)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onImageClick(promo);
+          }
+        }}
+        className="relative w-full aspect-[4/3] shrink-0 overflow-hidden rounded-t-xl bg-secondary/40 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+      >
         <Image
-          src={promo.image}
+          src={promo.image || "/placeholder.svg"}
           alt={promo.title}
           fill
-          className="object-cover transition-transform duration-500 group-hover:scale-110"
+          className="object-cover object-center transition-transform duration-500 group-hover:scale-110"
         />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-background/40 to-transparent" />
-
-        {/* Discount Badge */}
-        <div className="absolute top-4 right-4 bg-primary text-primary-foreground rounded-full w-16 h-16 flex flex-col items-center justify-center shadow-lg">
-          <span className="text-xl font-bold leading-none">
-            {promo.discount}
-          </span>
-          <span className="text-xs">OFF</span>
-        </div>
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/90 via-background/30 to-transparent" />
 
         {/* Category Badge */}
         <Badge
-          className={`absolute top-4 left-4 ${badgeColors[promo.badgeColor]}`}
+          className={`absolute top-4 left-4 z-10 inline-flex items-center whitespace-nowrap shadow-md ${badgeColors[promo.badgeColor]}`}
         >
-          <FaGift className="w-3 h-3 mr-1" /> {promo.badge}
+          <FaGift className="w-3 h-3 mr-1 shrink-0" aria-hidden="true" />{" "}
+          {promo.badge}
         </Badge>
-      </div>
 
-      <CardContent className="p-6">
-        <h3 className="font-serif text-xl font-bold text-foreground mb-2">
-          {promo.title}
-        </h3>
-        <p className="text-muted-foreground text-sm mb-4 line-clamp-2">
-          {promo.description}
-        </p>
-
-        {/* Price */}
-        {promo.originalPrice && promo.promoPrice && (
-          <div className="flex items-center gap-3 mb-4">
-            <span className="text-muted-foreground line-through text-sm">
-              ${promo.originalPrice.toLocaleString("es-CO")}
-            </span>
-            <span className="text-primary font-bold text-2xl">
-              ${promo.promoPrice.toLocaleString("es-CO")}
-            </span>
-          </div>
-        )}
-
-        {/* Valid Until */}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-          <FaClock className="w-4 h-4 text-primary" />
-          <span>{promo.validUntil}</span>
+        {/* Discount Badge */}
+        <div className="absolute top-4 right-4 z-10 bg-primary text-primary-foreground rounded-full w-16 h-16 flex flex-col items-center justify-center shadow-lg shrink-0">
+          <span className="text-xl font-bold leading-none">
+            {promo.discount}
+          </span>
+          <span className="text-xs font-medium leading-none mt-0.5">OFF</span>
         </div>
 
-        {/* CTA */}
-        <a
-          href={`https://wa.me/573207850354?text=${encodeURIComponent(
-            `Hola, quiero reservar la promo: ${promo.title}`,
-          )}`}
-          target="_blank"
-          rel="noreferrer"
-          className="w-full"
-        >
-          <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-            <FaWhatsapp className="w-4 h-4 mr-2" /> Reservar Promo
+        {/* Lightbox Expand Indicator */}
+        <span className="absolute bottom-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white opacity-90 transition-colors group-hover:border-primary group-hover:bg-primary">
+          <Expand className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      </div>
+
+      <CardContent className="flex flex-1 flex-col justify-between p-6">
+        <div>
+          <h3 className="font-serif text-xl font-bold text-foreground mb-2">
+            {promo.title}
+          </h3>
+          <p className="text-neutral-300 text-sm mb-4 line-clamp-2 min-h-10">
+            {promo.description}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-4 mt-auto">
+          {/* Price */}
+          {typeof promo.originalPrice === "number" &&
+            promo.originalPrice > 0 &&
+            typeof promo.promoPrice === "number" &&
+            promo.promoPrice > 0 && (
+              <div className="flex items-center gap-3">
+                <span className="text-neutral-300 line-through text-sm">
+                  ${promo.originalPrice.toLocaleString("es-CO")}
+                </span>
+                <span className="text-primary font-bold text-2xl">
+                  ${promo.promoPrice.toLocaleString("es-CO")}
+                </span>
+              </div>
+            )}
+
+          {/* Valid Until & Optional Conditions */}
+          <div className="flex items-center justify-between gap-2 text-sm text-neutral-300">
+            <div className="flex items-center gap-2 min-w-0">
+              <FaClock
+                className="w-4 h-4 text-primary shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">{promo.validUntil}</span>
+            </div>
+            {promo.conditions?.trim() && (
+              <button
+                type="button"
+                onClick={() => onShowConditions(promo)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              >
+                <FaInfoCircle className="w-3 h-3" aria-hidden="true" />{" "}
+                Condiciones
+              </button>
+            )}
+          </div>
+
+          {/* CTA */}
+          <Button
+            asChild
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+          >
+            <a
+              href={buildWhatsAppLink(
+                whatsappPhone,
+                `Hola, quiero reservar la promo: ${promo.title}`,
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <FaWhatsapp className="w-4 h-4 mr-2" aria-hidden="true" />{" "}
+              Reservar Promo
+            </a>
           </Button>
-        </a>
+        </div>
       </CardContent>
     </Card>
   );
 }
 
 export default function PromotionsSection() {
+  const { promotions, featuredBanner, settings } = useStore();
+  const [isConditionsOpen, setIsConditionsOpen] = useState(false);
+  const [selectedPromoConditions, setSelectedPromoConditions] =
+    useState<StorePromotion | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState("/placeholder.svg");
+  const [lightboxTitle, setLightboxTitle] = useState("");
+
+  const activePromotions = promotions.filter((promo) => promo.active !== false);
+  const birthdayPromoUrl = buildWhatsAppLink(
+    settings.whatsappPhone,
+    featuredBanner.whatsappMessage ||
+      "Hola, quiero reservar la promo de Cumpleañeros Gratis y recibir más información.",
+  );
+
+  const openPromoLightbox = (image: string, title: string) => {
+    setLightboxImage(image || "/placeholder.svg");
+    setLightboxTitle(title);
+    setLightboxOpen(true);
+  };
+
   return (
-    <section id="promociones" className="py-20 bg-secondary/30">
+    <section
+      id="promociones"
+      className="scroll-mt-20 py-8 md:py-12 h-auto bg-secondary/30"
+    >
       <div className="container mx-auto px-4">
         {/* Header */}
-        <div className="text-center mb-12">
+        <div className="text-center mb-6 md:mb-8">
           <Badge
             variant="outline"
-            className="mb-4 border-primary/50 text-primary"
+            className="mb-3 border-primary/50 text-primary"
           >
-            <MdLocalOffer className="w-4 h-4 mr-2" /> OFERTAS ESPECIALES
+            <MdLocalOffer className="w-4 h-4 mr-2" aria-hidden="true" /> OFERTAS
+            ESPECIALES
           </Badge>
-          <h2 className="font-serif text-4xl md:text-5xl font-bold text-foreground mb-4">
+          <h2 className="font-serif text-4xl md:text-5xl font-bold text-foreground mb-3">
             Promociones <span className="text-primary">del Mes</span>
           </h2>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            Aprovecha nuestras promociones exclusivas y disfruta del mejor sabor
-            de Pasto a precios increíbles.
+          <p className="text-neutral-300 max-w-2xl mx-auto">
+            Aprovecha nuestras promociones y disfruta de nuestra carta
+            tradicional en Pasto a precios especiales.
           </p>
         </div>
 
         {/* Featured Promotion Banner */}
-        <div className="relative mb-12 rounded-2xl overflow-hidden">
-          <div className="absolute inset-0">
-            <Image
-              src="/img/ceviche.jpg"
-              alt="Promoción destacada"
-              fill
-              className="object-cover"
-            />
-            <div className="absolute inset-0 bg-linear-to-r from-background via-background/80 to-transparent" />
-          </div>
-          <div className="relative z-10 py-12 px-8 md:px-12">
-            <div className="max-w-lg">
-              <Badge className="mb-4 bg-primary text-primary-foreground">
-                <FaFire className="w-3 h-3 mr-1" /> PROMO DESTACADA
-              </Badge>
-              <h3 className="font-serif text-3xl md:text-4xl font-bold text-foreground mb-3">
-                Cumpleañeros Gratis
-              </h3>
-              <p className="text-muted-foreground mb-6">
-                El día de tu cumpleaños tu plato principal es cortesía de la
-                casa. Solo presenta tu documento de identidad y disfruta.
-              </p>
-              <div className="flex flex-wrap gap-4">
-                <a
-                href={`https://wa.me/573207850354?text=${encodeURIComponent(
-                  "Hola, quiero reservar la promo destacada y recibir más información."
-                )}`}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full sm:w-auto"
-              >
-                <Button
-                  size="lg"
-                  className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground"
-                >
-                  <FaWhatsapp className="w-5 h-5 mr-2" /> Reservar Ahora
-                </Button>
-              </a>
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-foreground/30 text-foreground hover:bg-foreground/10"
-              >
-                Ver Condiciones
-              </Button>
+        {featuredBanner.active !== false && (
+          <div className="relative mb-6 md:mb-8 rounded-2xl overflow-hidden border border-border/50 bg-card min-h-[280px] md:min-h-[320px] flex items-center">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={`Ver imagen completa de ${featuredBanner.title}`}
+              onClick={() =>
+                openPromoLightbox(featuredBanner.image, featuredBanner.title)
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openPromoLightbox(featuredBanner.image, featuredBanner.title);
+                }
+              }}
+              className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            >
+              <Image
+                src={featuredBanner.image || "/img/ceviche.jpg"}
+                alt={`Promoción destacada ${featuredBanner.title}`}
+                fill
+                className="object-cover object-center"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background from-10% via-background/85 via-55% to-background/25" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/50 via-transparent to-background/20" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                openPromoLightbox(featuredBanner.image, featuredBanner.title)
+              }
+              aria-label={`Ampliar imagen de ${featuredBanner.title}`}
+              className="absolute top-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-xs transition-colors hover:border-primary hover:bg-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            >
+              <Expand className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="pointer-events-none relative z-10 w-full py-10 px-6 sm:px-8 md:py-12 md:px-12">
+              <div className="pointer-events-auto max-w-lg">
+                <Badge className="mb-4 bg-primary text-primary-foreground">
+                  <FaFire className="w-3 h-3 mr-1" aria-hidden="true" />{" "}
+                  {featuredBanner.badge || "PROMO DESTACADA"}
+                </Badge>
+                <h3 className="font-serif text-3xl md:text-4xl font-bold text-foreground mb-3">
+                  {featuredBanner.title}
+                </h3>
+                <p className="text-foreground/90 text-sm sm:text-base leading-relaxed mb-6">
+                  {featuredBanner.description}
+                </p>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+                  >
+                    <a
+                      href={birthdayPromoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <FaWhatsapp className="w-5 h-5 mr-2" aria-hidden="true" />{" "}
+                      Reservar Ahora
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    onClick={() => setIsConditionsOpen(true)}
+                    className="w-full sm:w-auto border-foreground/30 bg-background/40 text-foreground hover:bg-foreground/10 cursor-pointer"
+                  >
+                    Ver Condiciones
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Promotions Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {promotions.map((promo) => (
-            <PromotionCard key={promo.id} promo={promo} />
-          ))}
-        </div>
+        {activePromotions.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+            {activePromotions.map((promo) => (
+              <PromotionCard
+                key={promo.id}
+                promo={promo}
+                whatsappPhone={settings.whatsappPhone}
+                onImageClick={(selected) =>
+                  openPromoLightbox(selected.image, selected.title)
+                }
+                onShowConditions={(selected) =>
+                  setSelectedPromoConditions(selected)
+                }
+              />
+            ))}
+          </div>
+        )}
 
         {/* Bottom CTA */}
-        <div className="mt-12 text-center">
-          <p className="text-muted-foreground mb-4">
+        <div className="mt-8 md:mt-10 text-center">
+          <p className="text-muted-foreground mb-3">
             ¿Tienes un evento especial? Contáctanos para ofertas personalizadas.
           </p>
-          <a
-          href={`https://wa.me/573207850354?text=${encodeURIComponent(
-            "Hola, quiero solicitar una cotización para un evento especial."
-          )}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block"
-        >
           <Button
+            asChild
             variant="outline"
             size="lg"
-            className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+            className="border-primary text-primary hover:bg-primary hover:text-primary-foreground cursor-pointer"
           >
-            <FaPercent className="w-4 h-4 mr-2" /> Solicitar Cotización
+            <a
+              href={buildWhatsAppLink(
+                settings.whatsappPhone,
+                "Hola, quiero solicitar una cotización para un evento especial.",
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <FaPercent className="w-4 h-4 mr-2" aria-hidden="true" /> Solicitar
+              Cotización
+            </a>
           </Button>
-        </a>
         </div>
       </div>
+
+      {/* Featured Banner Conditions Modal */}
+      <Dialog open={isConditionsOpen} onOpenChange={setIsConditionsOpen}>
+        <DialogContent className="sm:max-w-lg bg-card border-border text-foreground max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="text-left">
+            <Badge className="w-fit bg-primary/15 text-primary border border-primary/30 mb-1">
+              <FaFire className="w-3 h-3 mr-1" aria-hidden="true" /> CONDICIONES
+              DE LA PROMOCIÓN
+            </Badge>
+            <DialogTitle className="font-serif text-2xl font-bold text-foreground">
+              {featuredBanner.title}
+            </DialogTitle>
+            <DialogDescription className="text-neutral-300 text-sm leading-relaxed">
+              {featuredBanner.conditionsIntro}
+            </DialogDescription>
+          </DialogHeader>
+
+          <ul className="space-y-3 my-2">
+            {featuredBanner.conditions.map((condition, idx) => (
+              <li
+                key={`${idx}-${condition.slice(0, 16)}`}
+                className="flex items-start gap-3 rounded-lg border border-border/50 bg-background/60 p-3.5 text-sm text-foreground/95 leading-relaxed"
+              >
+                <FaCheckCircle
+                  className="w-4 h-4 text-primary shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{condition}</span>
+              </li>
+            ))}
+          </ul>
+
+          <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsConditionsOpen(false)}
+              className="w-full sm:w-auto border-border text-foreground hover:bg-secondary cursor-pointer"
+            >
+              Entendido
+            </Button>
+            <Button
+              asChild
+              className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+            >
+              <a
+                href={birthdayPromoUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <FaWhatsapp className="w-4 h-4 mr-2" aria-hidden="true" />{" "}
+                Reservar Ahora
+              </a>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Per-Promotion Conditions Modal */}
+      <Dialog
+        open={selectedPromoConditions !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPromoConditions(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-card border-border text-foreground max-h-[90vh] overflow-y-auto">
+          {selectedPromoConditions && (
+            <>
+              <DialogHeader className="text-left">
+                <Badge className="w-fit bg-primary/15 text-primary border border-primary/30 mb-1">
+                  <FaGift className="w-3 h-3 mr-1" aria-hidden="true" />{" "}
+                  CONDICIONES DE LA PROMO
+                </Badge>
+                <DialogTitle className="font-serif text-2xl font-bold text-foreground">
+                  {selectedPromoConditions.title}
+                </DialogTitle>
+                <DialogDescription className="text-neutral-300 text-sm">
+                  {selectedPromoConditions.validUntil} —{" "}
+                  {selectedPromoConditions.discount} OFF
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="rounded-lg border border-border/50 bg-background/60 p-4 text-sm text-foreground/95 leading-relaxed whitespace-pre-line">
+                {selectedPromoConditions.conditions}
+              </div>
+
+              <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedPromoConditions(null)}
+                  className="w-full sm:w-auto border-border text-foreground hover:bg-secondary cursor-pointer"
+                >
+                  Entendido
+                </Button>
+                <Button
+                  asChild
+                  className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+                >
+                  <a
+                    href={buildWhatsAppLink(
+                      settings.whatsappPhone,
+                      `Hola, quiero reservar la promo: ${selectedPromoConditions.title}`,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <FaWhatsapp className="w-4 h-4 mr-2" aria-hidden="true" />{" "}
+                    Reservar Promo
+                  </a>
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ImageLightbox
+        open={lightboxOpen}
+        onOpenChange={setLightboxOpen}
+        images={[lightboxImage]}
+        currentIndex={0}
+        onIndexChange={() => {}}
+        title={lightboxTitle}
+      />
     </section>
   );
 }

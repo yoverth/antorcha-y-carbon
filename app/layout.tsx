@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import { CartProvider } from "@/components/cart-provider";
+import { StoreProvider } from "@/components/store-provider";
+import { Toaster } from "@/components/ui/toaster";
+import FloatingWhatsAppButton from "@/components/floating-whatsapp-button";
+import { CookieConsentManager } from "@/components/cookie-consent";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -13,27 +17,35 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Antorcha & Carbón - El Brillo del Hogar en Pasto",
   description:
     "Restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño. Donde la brasa se encuentra con la tradición.",
   generator: "v0.app",
   icons: {
-    icon: [
+    icon: "/logo_antorcha_carbon.png",
+    shortcut: "/logo_antorcha_carbon.png",
+    apple: "/logo_antorcha_carbon.png",
+  },
+  openGraph: {
+    title: "Antorcha & Carbón - El Brillo del Hogar en Pasto",
+    description:
+      "Restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño.",
+    images: [
       {
-        url: "/icon-light-32x32.png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/icon-dark-32x32.png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/icon.svg",
-        type: "image/svg+xml",
+        url: "/logo_antorcha_carbon.png",
+        alt: "Logo oficial de Antorcha & Carbón",
       },
     ],
-    apple: "/apple-icon.png",
   },
 };
 
@@ -47,8 +59,14 @@ export default function RootLayout({
       <body
         className={`${playfair.variable} ${inter.variable} font-sans antialiased`}
       >
-        {children}
-        <Analytics />
+        <StoreProvider>
+          <CartProvider>
+            {children}
+            <FloatingWhatsAppButton />
+            <CookieConsentManager />
+            <Toaster />
+          </CartProvider>
+        </StoreProvider>
       </body>
     </html>
   );

@@ -10,7 +10,7 @@ import LocationSection from "@/components/location-section"
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="h-auto bg-background">
       <Header />
       <HeroSection />
       <TraditionSection />
