@@ -101,6 +101,55 @@ export const PRODUCT_TAGS: Exclude<ProductTag, "">[] = [
 export const formatCOP = (value: number) => `$${value.toLocaleString("es-CO")}`;
 
 /**
+ * Returns category metadata for a given categoryId, or undefined if not found.
+ */
+export function getCategoryMeta(
+  categoryId: string,
+): StoreCategoryMeta | undefined {
+  return STORE_CATEGORIES.find((cat) => cat.id === categoryId);
+}
+
+/**
+ * Computes consistent price display metadata for a product card or search result.
+ */
+export function getProductPriceInfo(product: {
+  price: number;
+  priceDisplay?: string;
+  preparaciones?: PreparacionOption[];
+}) {
+  const hasPreparaciones = Boolean(
+    product.preparaciones && product.preparaciones.length > 0,
+  );
+
+  let baseMinPrice = product.price;
+  if (hasPreparaciones && product.preparaciones) {
+    const validPrices = product.preparaciones
+      .map((p) => p.precio)
+      .filter((p) => p > 0);
+    if (validPrices.length > 0) {
+      baseMinPrice = Math.min(...validPrices);
+    }
+  }
+
+  const priceLabel =
+    product.priceDisplay?.trim() ||
+    (hasPreparaciones && baseMinPrice > 0
+      ? `Desde ${formatCOP(baseMinPrice)}`
+      : product.price > 0
+        ? formatCOP(product.price)
+        : "Precio por confirmar");
+
+  const hasConfirmedPrice = product.price > 0 || baseMinPrice > 0;
+
+  return {
+    hasPreparaciones,
+    baseMinPrice,
+    priceLabel,
+    hasConfirmedPrice,
+  };
+}
+
+/**
  * Returns the deduplicated image gallery for a product, combining its primary
  * image, additional gallery images, and any preparation-specific images.
  */

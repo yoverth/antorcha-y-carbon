@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { HiOutlineMenu } from "react-icons/hi";
@@ -10,6 +11,7 @@ import { OFFICIAL_LOGO_URL } from "@/lib/brand";
 import { useCart } from "@/components/cart-provider";
 import { useStore } from "@/components/store-provider";
 import { buildWhatsAppLink } from "@/lib/store-data";
+import ProductSearchDialog from "@/components/product-search-dialog";
 
 const navLinks = [
   { href: "/#menu", label: "Menú" },
@@ -20,25 +22,26 @@ const navLinks = [
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { totalItems } = useCart();
   const { settings } = useStore();
   const reservationHref = buildWhatsAppLink(settings.whatsappPhone);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50">
-      <div className="container mx-auto px-4 py-4">
-        <nav className="flex items-center justify-between">
+      <div className="container mx-auto px-3 sm:px-4 py-3.5 sm:py-4">
+        <nav className="flex items-center justify-between gap-1.5 sm:gap-2">
           {/* Logo */}
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="flex items-center gap-1.5 sm:gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
           >
             <img
               src={OFFICIAL_LOGO_URL}
               alt="Logo de Antorcha & Carbón"
-              className="w-9 h-9 rounded-full object-cover shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0"
             />
-            <span className="font-serif text-lg font-bold tracking-wide text-foreground">
+            <span className="font-serif text-[13px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-foreground truncate">
               ANTORCHA & CARBÓN
             </span>
           </Link>
@@ -56,11 +59,11 @@ export default function Header() {
             ))}
           </div>
 
-          {/* CTA & Cart Buttons Desktop */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Actions: Reserva (Desktop) + Search + Cart + Mobile Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
             <Button
               asChild
-              className="bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+              className="hidden md:inline-flex bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
             >
               <a
                 href={reservationHref}
@@ -72,25 +75,16 @@ export default function Header() {
             </Button>
 
             <Button
-              asChild
+              type="button"
               variant="outline"
               size="icon"
-              className="relative border-border bg-card/60 hover:bg-secondary text-foreground cursor-pointer"
+              aria-label="Buscar platos"
+              onClick={() => setIsSearchOpen(true)}
+              className="border-border bg-card/60 hover:bg-secondary hover:border-primary/50 text-foreground cursor-pointer"
             >
-              <Link
-                href="/carrito"
-                aria-label={`Carrito de pedidos (${totalItems} productos)`}
-              >
-                <FaShoppingCart className="w-4 h-4" aria-hidden="true" />
-                <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shadow-sm tabular-nums">
-                  {totalItems}
-                </span>
-              </Link>
+              <Search className="w-4 h-4" aria-hidden="true" />
             </Button>
-          </div>
 
-          {/* Mobile Actions (Cart + Menu) */}
-          <div className="flex items-center gap-2 md:hidden">
             <Button
               asChild
               variant="outline"
@@ -108,49 +102,53 @@ export default function Header() {
               </Link>
             </Button>
 
-            <Sheet open={isOpen} onOpenChange={setIsOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Abrir menú de navegación"
-                  className="cursor-pointer"
-                >
-                  <HiOutlineMenu className="w-6 h-6" aria-hidden="true" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="bg-background border-border">
-                <div className="flex flex-col gap-6 mt-8">
-                  {navLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setIsOpen(false)}
-                      className="text-lg text-foreground hover:text-primary transition-colors rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-
-                  {/* CTA Button Mobile */}
+            <div className="md:hidden">
+              <Sheet open={isOpen} onOpenChange={setIsOpen}>
+                <SheetTrigger asChild>
                   <Button
-                    asChild
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground mt-4 w-full cursor-pointer"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Abrir menú de navegación"
+                    className="cursor-pointer"
                   >
-                    <a
-                      href={reservationHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Reserva
-                    </a>
+                    <HiOutlineMenu className="w-6 h-6" aria-hidden="true" />
                   </Button>
-                </div>
-              </SheetContent>
-            </Sheet>
+                </SheetTrigger>
+                <SheetContent side="right" className="bg-background border-border">
+                  <div className="flex flex-col gap-6 mt-8">
+                    {navLinks.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onClick={() => setIsOpen(false)}
+                        className="text-lg text-foreground hover:text-primary transition-colors rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+
+                    {/* CTA Button Mobile */}
+                    <Button
+                      asChild
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground mt-4 w-full cursor-pointer"
+                    >
+                      <a
+                        href={reservationHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Reserva
+                      </a>
+                    </Button>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
         </nav>
       </div>
+
+      <ProductSearchDialog open={isSearchOpen} onOpenChange={setIsSearchOpen} />
     </header>
   );
 }
