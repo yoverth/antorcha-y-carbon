@@ -38,11 +38,11 @@ export default function Header() {
           >
             <img
               src={OFFICIAL_LOGO_URL}
-              alt="Logo de Antorcha & Carbón"
+              alt="Logo de Antorcha y Carbones"
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0"
             />
-            <span className="font-serif text-[13px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-foreground truncate">
-              ANTORCHA & CARBÓN
+            <span className="font-serif text-[12px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-foreground truncate">
+              ANTORCHA Y CARBONES
             </span>
           </Link>
 

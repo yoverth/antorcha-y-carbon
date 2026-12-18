@@ -14,7 +14,7 @@ export default function HeroSection() {
       <div className="absolute inset-0 z-0">
         <Image
           src="/img/equipo.jpg"
-          alt="Equipo y parrilla del restaurante Antorcha & Carbón en Pasto"
+          alt="Equipo y parrilla del restaurante Antorcha y Carbones en Pasto"
           fill
           className="object-cover"
           priority
@@ -29,7 +29,7 @@ export default function HeroSection() {
           <div className="relative w-24 h-24 md:w-32 md:h-32">
             <Image
               src={OFFICIAL_LOGO_URL}
-              alt="Logo oficial de Antorcha & Carbón"
+              alt="Logo oficial de Antorcha y Carbones"
               fill
               className="object-cover rounded-full"
             />

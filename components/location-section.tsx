@@ -16,7 +16,7 @@ import { buildWhatsAppLink } from "@/lib/store-data";
 export default function LocationSection() {
   const { settings } = useStore();
 
-  const fullAddressQuery = `Antorcha y Carbón, ${settings.address}, ${settings.cityReference}`;
+  const fullAddressQuery = `Antorcha y Carbones, ${settings.address}, ${settings.cityReference}`;
   const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(
     fullAddressQuery,
   )}&t=&z=17&ie=UTF8&iwloc=&output=embed`;
@@ -74,7 +74,7 @@ export default function LocationSection() {
               allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              title={`Ubicación Antorcha & Carbón - ${settings.address}`}
+              title={`Ubicación Antorcha y Carbones - ${settings.address}`}
               className="w-full h-full grayscale"
             />
 
@@ -83,13 +83,13 @@ export default function LocationSection() {
               href={mapOpenUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Abrir ubicación de Antorcha y Carbón en Google Maps"
+              aria-label="Abrir ubicación de Antorcha y Carbones en Google Maps"
               className="group absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-[340px] z-10 flex items-center gap-3 rounded-xl bg-black/80 backdrop-blur-md border border-white/15 p-3 shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/80 hover:bg-black/90"
             >
               <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">
                 <Image
                   src="/img/equipo.jpg"
-                  alt="Fachada y equipo del restaurante Antorcha & Carbón en Pasto"
+                  alt="Fachada y equipo del restaurante Antorcha y Carbones en Pasto"
                   fill
                   className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
                 />
@@ -97,7 +97,7 @@ export default function LocationSection() {
 
               <div className="min-w-0 flex-1">
                 <p className="font-serif text-sm sm:text-base font-bold text-white leading-tight truncate">
-                  Antorcha &amp; Carbón
+                  Antorcha y Carbones
                 </p>
                 <p className="text-xs text-neutral-300 leading-snug mt-0.5 truncate">
                   {settings.address}

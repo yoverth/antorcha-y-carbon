@@ -24,7 +24,7 @@ export default function TestimonialSection() {
             <div className="relative w-14 h-14 rounded-full overflow-hidden bg-background shrink-0 shadow-md">
               <Image
                 src={OFFICIAL_LOGO_URL}
-                alt="Logo oficial de Antorcha & Carbón"
+                alt="Logo oficial de Antorcha y Carbones"
                 fill
                 className="object-cover object-center"
               />
@@ -32,7 +32,7 @@ export default function TestimonialSection() {
             <div className="text-left">
               <p className="font-bold text-foreground">Sandra Torres</p>
               <p className="text-sm text-neutral-300">
-                Chef Principal — Antorcha &amp; Carbón
+                Chef Principal — Antorcha y Carbones
               </p>
             </div>
           </div>

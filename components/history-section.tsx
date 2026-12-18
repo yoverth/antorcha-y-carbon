@@ -28,7 +28,7 @@ export default function HistorySection() {
 
             <p className="text-muted-foreground mb-4 leading-relaxed">
               Soy Sandra Torres, fundadora de{" "}
-              <strong className="text-foreground">Antorcha & Carbón</strong>.
+              <strong className="text-foreground">Antorcha y Carbones</strong>.
               Crecí en una familia apasionada por la cocina colombiana, rodeada
               de los aromas y tradiciones de la gastronomía valluna, caucana y
               nariñense.
@@ -45,7 +45,7 @@ export default function HistorySection() {
 
             <p className="text-muted-foreground mb-6 leading-relaxed">
               Hoy no me quiero ir de Pasto. Aquí construí{" "}
-              <strong className="text-foreground">Antorcha & Carbón</strong>{" "}
+              <strong className="text-foreground">Antorcha y Carbones</strong>{" "}
               para mi gente, un sueño hecho realidad que me ha permitido sacar a
               mis hijos adelante con trabajo honesto y mucho corazón. Me encanta
               cocinar para los demás, y mi mayor satisfacción siempre será ver
@@ -69,7 +69,7 @@ export default function HistorySection() {
             <div className="relative h-[320px] sm:h-[380px] md:h-[440px] rounded-lg overflow-hidden border border-border">
               <Image
                 src="/img/equipo.jpg"
-                alt="Sandra Torres y el equipo de Antorcha & Carbón en Pasto"
+                alt="Sandra Torres y el equipo de Antorcha y Carbones en Pasto"
                 fill
                 className="object-cover"
               />

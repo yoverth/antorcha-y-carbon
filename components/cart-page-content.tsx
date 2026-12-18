@@ -43,7 +43,7 @@ export default function CartPageContent() {
 
   const buildWhatsappMessage = () => {
     const lines = [
-      "Hola Antorcha & Carbón, quiero confirmar mi pedido:",
+      "Hola Antorcha y Carbones, quiero confirmar mi pedido:",
       "",
       ...cartItems.map((item, index) => {
         const subtotal = item.price * item.quantity;

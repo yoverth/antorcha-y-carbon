@@ -163,14 +163,14 @@ export default function AdminDashboard() {
             <div className="mx-auto relative w-16 h-16 rounded-full overflow-hidden bg-background shadow-md">
               <Image
                 src={OFFICIAL_LOGO_URL}
-                alt="Logo oficial Antorcha & Carbón"
+                alt="Logo oficial Antorcha y Carbones"
                 fill
                 className="object-cover object-center"
               />
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-1">
-                Antorcha &amp; Carbón
+                Antorcha y Carbones
               </p>
               <CardTitle className="font-serif text-2xl font-bold text-foreground">
                 Panel Administrador
@@ -207,7 +207,7 @@ export default function AdminDashboard() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@antorchaycarbon.com"
+                  placeholder="admin@antorchaycarbones.com"
                   className="bg-background border-border"
                 />
               </div>
@@ -292,12 +292,15 @@ export default function AdminDashboard() {
             <div className="relative w-10 h-10 rounded-full overflow-hidden bg-background shrink-0">
               <Image
                 src={OFFICIAL_LOGO_URL}
-                alt="Logo Antorcha & Carbón"
+                alt="Logo Antorcha y Carbones"
                 fill
                 className="object-cover object-center"
               />
             </div>
             <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-primary leading-tight">
+                Antorcha y Carbones
+              </p>
               <h1 className="font-serif text-lg sm:text-xl font-bold text-foreground leading-tight">
                 Panel Administrador
               </h1>

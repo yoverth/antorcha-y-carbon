@@ -28,7 +28,7 @@ export default function TraditionSection() {
             <div className="relative h-[320px] sm:h-[380px] md:h-[440px] rounded-lg overflow-hidden">
               <Image
                 src="/img/costilascarta.jpg"
-                alt="Costillas asadas a la parrilla al carbón en Antorcha & Carbón"
+                alt="Costillas asadas a la parrilla al carbón en Antorcha y Carbones"
                 fill
                 className="object-cover"
               />
@@ -68,7 +68,7 @@ export default function TraditionSection() {
 
             <p className="text-neutral-300 mb-4 leading-relaxed">
               En el corazón de Pasto, Nariño,{" "}
-              <strong className="text-foreground">Antorcha & Carbón</strong>{" "}
+              <strong className="text-foreground">Antorcha y Carbones</strong>{" "}
               combina dos grandes pasiones en un solo lugar: el sabor
               inconfundible de la carne asada a la parrilla y la frescura de
               mariscos preparados al momento.

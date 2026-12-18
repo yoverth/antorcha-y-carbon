@@ -27,9 +27,9 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Antorcha & Carbón - El Brillo del Hogar en Pasto",
+  title: "Antorcha y Carbones - El Brillo del Hogar en Pasto",
   description:
-    "Restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño. Donde la brasa se encuentra con la tradición.",
+    "Antorcha y Carbones: restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño. Donde la brasa se encuentra con la tradición.",
   generator: "v0.app",
   icons: {
     icon: "/logo_antorcha_carbon.png",
@@ -37,13 +37,13 @@ export const metadata: Metadata = {
     apple: "/logo_antorcha_carbon.png",
   },
   openGraph: {
-    title: "Antorcha & Carbón - El Brillo del Hogar en Pasto",
+    title: "Antorcha y Carbones - El Brillo del Hogar en Pasto",
     description:
-      "Restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño.",
+      "Antorcha y Carbones: restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño.",
     images: [
       {
         url: "/logo_antorcha_carbon.png",
-        alt: "Logo oficial de Antorcha & Carbón",
+        alt: "Logo oficial de Antorcha y Carbones",
       },
     ],
   },

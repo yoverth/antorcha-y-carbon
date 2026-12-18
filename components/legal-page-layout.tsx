@@ -44,7 +44,7 @@ const LEGAL_NAV_LINKS = [
 
 export function useLegalBusinessInfo(): LegalBusinessInfo {
   const { settings } = useStore();
-  const businessName = settings.legalName.trim() || "Antorcha & Carbón";
+  const businessName = settings.legalName.trim() || "Antorcha y Carbones";
   const nit = settings.nit.trim();
   const legalEmail = settings.legalEmail.trim();
   const address =

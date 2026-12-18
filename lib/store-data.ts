@@ -821,7 +821,7 @@ export const INITIAL_FEATURED_BANNER: FeaturedBannerConfig = {
   whatsappMessage:
     "Hola, quiero reservar la promo de Cumpleañeros Gratis y recibir más información.",
   conditionsIntro:
-    "Revisa los términos aplicables para disfrutar tu beneficio de cumpleaños en Antorcha & Carbón.",
+    "Revisa los términos aplicables para disfrutar tu beneficio de cumpleaños en Antorcha y Carbones.",
   conditions: [
     "El beneficio/descuento de cumpleaños cubre únicamente platos especiales de la carta.",
     "No aplica para almuerzos ejecutivos, menús del día, bebidas ni adiciones.",
@@ -890,7 +890,7 @@ export const INITIAL_PROMOTIONS: StorePromotion[] = [
 export const INITIAL_SITE_SETTINGS: SiteSettings = {
   whatsappPhone: "573207850354",
   floatingWhatsappMessage:
-    "¡Hola, Antorcha & Carbón! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.",
+    "¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.",
   address: "Parque Bolívar, Calle 21 Carrera 7-15",
   cityReference: "Pasto, Nariño, Colombia",
   schedule: "Lunes a Domingo: 12:00 PM - 4:00 PM",
@@ -899,7 +899,7 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
   instagramUrl: "https://www.instagram.com/antorchaycarbon2019/",
   facebookUrl: "https://www.facebook.com/Antorchacarbon",
   tiktokUrl: "https://www.tiktok.com/@antorcha_pasto",
-  legalName: "Antorcha & Carbón",
+  legalName: "Antorcha y Carbones",
   nit: "",
   legalEmail: "",
 };

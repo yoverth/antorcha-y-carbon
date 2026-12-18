@@ -144,11 +144,22 @@ function mapProductToRow(product: StoreProduct, sortOrder = 0) {
   };
 }
 
+const LEGACY_LEGAL_NAME = "Antorcha & Carbón";
+const LEGACY_FLOATING_WHATSAPP_MSG =
+  "¡Hola, Antorcha & Carbón! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.";
+const LEGACY_BANNER_CONDITIONS_INTRO =
+  "Revisa los términos aplicables para disfrutar tu beneficio de cumpleaños en Antorcha & Carbón.";
+
 function mapRowToBanner(row: PromocionRow): FeaturedBannerConfig {
   const meta =
     row.banner_meta && typeof row.banner_meta === "object"
       ? (row.banner_meta as Partial<FeaturedBannerConfig>)
       : {};
+
+  const rawConditionsIntro =
+    typeof meta.conditionsIntro === "string"
+      ? meta.conditionsIntro.trim()
+      : "";
 
   return {
     active: typeof row.active === "boolean" ? row.active : true,
@@ -161,9 +172,10 @@ function mapRowToBanner(row: PromocionRow): FeaturedBannerConfig {
         ? meta.whatsappMessage
         : INITIAL_FEATURED_BANNER.whatsappMessage,
     conditionsIntro:
-      typeof meta.conditionsIntro === "string"
-        ? meta.conditionsIntro
-        : INITIAL_FEATURED_BANNER.conditionsIntro,
+      !rawConditionsIntro ||
+      rawConditionsIntro === LEGACY_BANNER_CONDITIONS_INTRO
+        ? INITIAL_FEATURED_BANNER.conditionsIntro
+        : rawConditionsIntro,
     conditions: Array.isArray(meta.conditions)
       ? meta.conditions.filter((line): line is string => typeof line === "string")
       : INITIAL_FEATURED_BANNER.conditions,
@@ -244,13 +256,25 @@ function mapPromotionToRow(promo: StorePromotion, sortOrder = 0) {
 function mapRowToSettings(row: ConfiguracionRow | null): SiteSettings {
   if (!row) return INITIAL_SITE_SETTINGS;
 
+  const rawFloatingMsg = row.floating_whatsapp_message;
+  const floatingWhatsappMessage =
+    rawFloatingMsg === null || rawFloatingMsg === undefined
+      ? INITIAL_SITE_SETTINGS.floatingWhatsappMessage
+      : rawFloatingMsg.trim() === LEGACY_FLOATING_WHATSAPP_MSG
+        ? INITIAL_SITE_SETTINGS.floatingWhatsappMessage
+        : rawFloatingMsg;
+
+  const rawLegalName = row.razon_social?.trim() || "";
+  const legalName =
+    !rawLegalName || rawLegalName === LEGACY_LEGAL_NAME
+      ? INITIAL_SITE_SETTINGS.legalName
+      : rawLegalName;
+
   return {
     whatsappPhone:
       sanitizeWhatsappPhone(row.whatsapp_phone || "") ||
       INITIAL_SITE_SETTINGS.whatsappPhone,
-    floatingWhatsappMessage:
-      row.floating_whatsapp_message ??
-      INITIAL_SITE_SETTINGS.floatingWhatsappMessage,
+    floatingWhatsappMessage,
     address: row.address || INITIAL_SITE_SETTINGS.address,
     cityReference: row.city_reference || INITIAL_SITE_SETTINGS.cityReference,
     schedule: row.schedule || INITIAL_SITE_SETTINGS.schedule,
@@ -259,7 +283,7 @@ function mapRowToSettings(row: ConfiguracionRow | null): SiteSettings {
     instagramUrl: row.instagram_url ?? INITIAL_SITE_SETTINGS.instagramUrl,
     facebookUrl: row.facebook_url ?? INITIAL_SITE_SETTINGS.facebookUrl,
     tiktokUrl: row.tiktok_url ?? INITIAL_SITE_SETTINGS.tiktokUrl,
-    legalName: row.razon_social?.trim() || INITIAL_SITE_SETTINGS.legalName,
+    legalName,
     nit: row.nit?.trim() ?? INITIAL_SITE_SETTINGS.nit,
     legalEmail: row.correo_legal?.trim() ?? INITIAL_SITE_SETTINGS.legalEmail,
   };

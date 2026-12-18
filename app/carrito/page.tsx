@@ -4,9 +4,9 @@ import Footer from "@/components/footer";
 import CartPageContent from "@/components/cart-page-content";
 
 export const metadata: Metadata = {
-  title: "Carrito de Pedidos - Antorcha & Carbón",
+  title: "Carrito de Pedidos - Antorcha y Carbones",
   description:
-    "Revisa los platos de tu pedido en Antorcha & Carbón y confírmalo directamente por WhatsApp.",
+    "Revisa los platos de tu pedido en Antorcha y Carbones y confírmalo directamente por WhatsApp.",
 };
 
 export default function CarritoPage() {

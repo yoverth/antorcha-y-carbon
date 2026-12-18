@@ -177,7 +177,7 @@ export default function ChefSelection() {
               Los Más Vendidos
             </h2>
             <p className="text-muted-foreground">
-              Los platos favoritos de nuestros clientes en Antorcha &amp; Carbón.
+              Los platos favoritos de nuestros clientes en Antorcha y Carbones.
             </p>
           </div>
           <button

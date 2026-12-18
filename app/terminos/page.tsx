@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { TerminosContent } from "@/components/legal-pages-content";
 
 export const metadata: Metadata = {
-  title: "Términos y Condiciones - Antorcha & Carbón",
+  title: "Términos y Condiciones - Antorcha y Carbones",
   description:
     "Términos y condiciones de uso del sitio web, precios en COP, disponibilidad de menú, promociones y aviso de alérgenos.",
 };

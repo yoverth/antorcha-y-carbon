@@ -21,7 +21,7 @@ const LEGAL_LINKS = [
 export default function Footer() {
   const { settings } = useStore();
 
-  const businessName = settings.legalName.trim() || "Antorcha & Carbón";
+  const businessName = settings.legalName.trim() || "Antorcha y Carbones";
   const nit = settings.nit.trim();
   const legalEmail = settings.legalEmail.trim();
   const address = settings.address.trim();
@@ -87,7 +87,7 @@ export default function Footer() {
               </Link>
               <p className="text-xs text-neutral-300 leading-snug">
                 {[address, city].filter(Boolean).join(" · ")}
-                {nit ? ` · NIT: ${nit}` : ""} · © 2026 {businessName}
+                {nit ? ` · NIT: ${nit}` : ""} · © 2026 {businessName}. Todos los derechos reservados.
               </p>
               {contactDetails && (
                 <p className="text-[11px] text-neutral-400 leading-snug">

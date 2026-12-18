@@ -1,5 +1,5 @@
 -- =============================================================================
--- Antorcha & Carbón - Esquema de Base de Datos, RLS y Storage en Supabase
+-- Antorcha y Carbones - Esquema de Base de Datos, RLS y Storage en Supabase
 -- Ejecuta este script en el SQL Editor de tu proyecto Supabase.
 -- =============================================================================
 
@@ -48,7 +48,7 @@ create table if not exists public.promociones (
 create table if not exists public.configuracion (
   id integer primary key default 1 check (id = 1),
   whatsapp_phone text not null default '573207850354',
-  floating_whatsapp_message text not null default '¡Hola, Antorcha & Carbón! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.',
+  floating_whatsapp_message text not null default '¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.',
   address text not null default 'Parque Bolívar, Calle 21 Carrera 7-15',
   city_reference text not null default 'Pasto, Nariño, Colombia',
   schedule text not null default 'Lunes a Domingo: 12:00 PM - 4:00 PM',
@@ -57,14 +57,14 @@ create table if not exists public.configuracion (
   instagram_url text not null default 'https://www.instagram.com/antorchaycarbon2019/',
   facebook_url text not null default 'https://www.facebook.com/Antorchacarbon',
   tiktok_url text not null default 'https://www.tiktok.com/@antorcha_pasto',
-  razon_social text not null default 'Antorcha & Carbón',
+  razon_social text not null default 'Antorcha y Carbones',
   nit text not null default '',
   correo_legal text not null default '',
   updated_at timestamptz not null default now()
 );
 
 -- Migración idempotente por si la tabla public.configuracion ya existía
-alter table public.configuracion add column if not exists razon_social text not null default 'Antorcha & Carbón';
+alter table public.configuracion add column if not exists razon_social text not null default 'Antorcha y Carbones';
 alter table public.configuracion add column if not exists nit text not null default '';
 alter table public.configuracion add column if not exists correo_legal text not null default '';
 

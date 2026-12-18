@@ -158,7 +158,7 @@ export default function SettingsManager() {
                   floatingWhatsappMessage: e.target.value,
                 }))
               }
-              placeholder="¡Hola, Antorcha & Carbón!..."
+              placeholder="¡Hola, Antorcha y Carbones!..."
               className="bg-background border-border"
             />
             <p className="text-xs text-muted-foreground">
@@ -355,7 +355,7 @@ export default function SettingsManager() {
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, legalName: e.target.value }))
                 }
-                placeholder="Ej. Antorcha & Carbón S.A.S. o Sandra Torres"
+                placeholder="Ej. Antorcha y Carbones S.A.S. o Sandra Torres"
                 className="bg-background border-border"
               />
             </div>
@@ -387,7 +387,7 @@ export default function SettingsManager() {
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, legalEmail: e.target.value }))
                 }
-                placeholder="Ej. contacto@antorchaycarbon.com"
+                placeholder="Ej. contacto@antorchaycarbones.com"
                 className="bg-background border-border"
               />
             </div>
