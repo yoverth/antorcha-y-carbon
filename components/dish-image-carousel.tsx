@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+
+const AUTOPLAY_INTERVAL_MS = 2800;
+const TOUCH_RESUME_DELAY_MS = 3000;
 
 interface DishImageCarouselProps {
   images: string[];
@@ -48,6 +51,8 @@ export default function DishImageCarousel({
   className = "",
 }: DishImageCarouselProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [interactionVersion, setInteractionVersion] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const [isPinching, setIsPinching] = useState(false);
@@ -66,6 +71,8 @@ export default function DishImageCarousel({
   const pinchStartScaleRef = useRef(1);
   const lastPointerTypeRef = useRef<string>("mouse");
   const lastTouchOrPenAtRef = useRef(0);
+  const resumeTimeoutRef = useRef<number | null>(null);
+  const zoomScaleRef = useRef(1);
 
   const safeImages = images.length > 0 ? images : ["/placeholder.svg"];
   const safeIndex =
@@ -73,6 +80,41 @@ export default function DishImageCarousel({
   const activeSrc = safeImages[safeIndex];
   const hasMultiple = safeImages.length > 1;
   const isZoomed = zoomScale > 1.01;
+
+  const activeIndexRef = useRef(safeIndex);
+  activeIndexRef.current = safeIndex;
+
+  const onIndexChangeRef = useRef(onIndexChange);
+  onIndexChangeRef.current = onIndexChange;
+
+  const updateZoomScale = useCallback((nextScale: number) => {
+    zoomScaleRef.current = nextScale;
+    setZoomScale(nextScale);
+  }, []);
+
+  const clearResumeTimeout = useCallback(() => {
+    if (resumeTimeoutRef.current !== null) {
+      window.clearTimeout(resumeTimeoutRef.current);
+      resumeTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleTouchResume = useCallback(() => {
+    clearResumeTimeout();
+    if (zoomScaleRef.current > 1.01) {
+      return;
+    }
+    resumeTimeoutRef.current = window.setTimeout(() => {
+      resumeTimeoutRef.current = null;
+      if (zoomScaleRef.current <= 1.01) {
+        setIsPaused(false);
+      }
+    }, TOUCH_RESUME_DELAY_MS);
+  }, [clearResumeTimeout]);
+
+  const bumpInteraction = useCallback(() => {
+    setInteractionVersion((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -84,7 +126,18 @@ export default function DishImageCarousel({
   }, []);
 
   useEffect(() => {
-    setZoomScale(1);
+    return () => {
+      clearResumeTimeout();
+    };
+  }, [clearResumeTimeout]);
+
+  useEffect(() => {
+    clearResumeTimeout();
+    setIsPaused(false);
+  }, [resetKey, clearResumeTimeout]);
+
+  useEffect(() => {
+    updateZoomScale(1);
     setIsHovered(false);
     setIsPinching(false);
     setIsDraggingTouch(false);
@@ -93,23 +146,116 @@ export default function DishImageCarousel({
     singleStartRef.current = null;
     pinchStartDistRef.current = 0;
     didPinchRef.current = false;
-  }, [safeIndex, activeSrc, resetKey]);
+  }, [safeIndex, activeSrc, resetKey, updateZoomScale]);
+
+  useEffect(() => {
+    if (!hasMultiple || isPaused || isZoomed) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      const nextIndex = (activeIndexRef.current + 1) % safeImages.length;
+      onIndexChangeRef.current(nextIndex);
+    }, AUTOPLAY_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [
+    hasMultiple,
+    isPaused,
+    isZoomed,
+    safeImages.length,
+    interactionVersion,
+    resetKey,
+  ]);
 
   const stopControlEvent = (event: React.SyntheticEvent) => {
     event.stopPropagation();
   };
 
+  const handleControlPointerDown = (
+    event: React.PointerEvent<HTMLElement>,
+  ) => {
+    event.stopPropagation();
+    lastPointerTypeRef.current = event.pointerType;
+    if (event.pointerType !== "mouse") {
+      lastTouchOrPenAtRef.current = Date.now();
+      clearResumeTimeout();
+      setIsPaused(true);
+    }
+  };
+
+  const handleControlPointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    event.stopPropagation();
+    if (event.pointerType !== "mouse") {
+      lastTouchOrPenAtRef.current = Date.now();
+      clearResumeTimeout();
+      resumeTimeoutRef.current = window.setTimeout(() => {
+        resumeTimeoutRef.current = null;
+        if (zoomScaleRef.current <= 1.01) {
+          setIsPaused(false);
+        }
+      }, TOUCH_RESUME_DELAY_MS);
+    }
+  };
+
   const goPrev = (event?: React.MouseEvent) => {
     event?.stopPropagation();
+    bumpInteraction();
     onIndexChange((safeIndex - 1 + safeImages.length) % safeImages.length);
   };
 
   const goNext = (event?: React.MouseEvent) => {
     event?.stopPropagation();
+    bumpInteraction();
     onIndexChange((safeIndex + 1) % safeImages.length);
   };
 
+  const handleMouseEnter = () => {
+    if (
+      Date.now() - lastTouchOrPenAtRef.current < 700 ||
+      lastPointerTypeRef.current !== "mouse"
+    ) {
+      return;
+    }
+    clearResumeTimeout();
+    setIsPaused(true);
+  };
+
+  const handleMouseLeave = () => {
+    if (Date.now() - lastTouchOrPenAtRef.current < 700) {
+      return;
+    }
+    if (zoomScaleRef.current <= 1.01) {
+      setIsPaused(false);
+    }
+  };
+
+  const handleTouchStart = () => {
+    lastTouchOrPenAtRef.current = Date.now();
+    lastPointerTypeRef.current = "touch";
+    clearResumeTimeout();
+    setIsPaused(true);
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    lastTouchOrPenAtRef.current = Date.now();
+    if (event.touches.length === 0) {
+      if (zoomScaleRef.current <= 1.01) {
+        scheduleTouchResume();
+      } else {
+        clearResumeTimeout();
+      }
+    }
+  };
+
   const handlePointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
+    lastPointerTypeRef.current = event.pointerType;
+    if (event.pointerType === "mouse") {
+      clearResumeTimeout();
+      setIsPaused(true);
+    }
     if (zoomMode !== "hover" || event.pointerType !== "mouse") return;
     setIsHovered(true);
     setOrigin(
@@ -131,6 +277,8 @@ export default function DishImageCarousel({
 
     lastTouchOrPenAtRef.current = Date.now();
     setLastInputWasTouch(true);
+    clearResumeTimeout();
+    setIsPaused(true);
     didSwipeRef.current = false;
 
     activePointersRef.current.set(event.pointerId, {
@@ -149,7 +297,7 @@ export default function DishImageCarousel({
     if (zoomMode === "click" && activePointersRef.current.size === 2) {
       const pointers = Array.from(activePointersRef.current.values());
       pinchStartDistRef.current = getPointerDistance(pointers[0], pointers[1]);
-      pinchStartScaleRef.current = zoomScale;
+      pinchStartScaleRef.current = zoomScaleRef.current;
       didPinchRef.current = true;
       movedSignificantlyRef.current = true;
       setIsPinching(true);
@@ -184,7 +332,7 @@ export default function DishImageCarousel({
             event.currentTarget.getBoundingClientRect(),
           ),
         );
-      } else if (zoomMode === "click" && isZoomed) {
+      } else if (zoomMode === "click" && zoomScaleRef.current > 1.01) {
         setOrigin(
           computeOriginFromPoint(
             event.clientX,
@@ -215,7 +363,7 @@ export default function DishImageCarousel({
               (currentDist / pinchStartDistRef.current),
           ),
         );
-        setZoomScale(nextScale);
+        updateZoomScale(nextScale);
         const midX = (pointers[0].x + pointers[1].x) / 2;
         const midY = (pointers[0].y + pointers[1].y) / 2;
         setOrigin(
@@ -240,7 +388,7 @@ export default function DishImageCarousel({
 
       if (
         zoomMode === "click" &&
-        isZoomed &&
+        zoomScaleRef.current > 1.01 &&
         !didPinchRef.current &&
         movedEnough
       ) {
@@ -279,30 +427,38 @@ export default function DishImageCarousel({
     cleanupPointer(event.pointerId);
 
     if (wasPinch) {
-      if (activePointersRef.current.size === 0 && zoomScale <= 1.05) {
-        setZoomScale(1);
+      if (
+        activePointersRef.current.size === 0 &&
+        zoomScaleRef.current <= 1.05
+      ) {
+        updateZoomScale(1);
         setOrigin({ x: 50, y: 50 });
+        scheduleTouchResume();
+      } else if (zoomScaleRef.current > 1.01) {
+        clearResumeTimeout();
       }
       return;
     }
 
     if (activePointersRef.current.size > 0) return;
 
-    if (hasMultiple && !isZoomed && startPoint) {
+    if (hasMultiple && zoomScaleRef.current <= 1.01 && startPoint) {
       const dx = event.clientX - startPoint.x;
       const dy = event.clientY - startPoint.y;
       if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)) {
         didSwipeRef.current = true;
         if (dx > 0) goPrev();
         else goNext();
+        scheduleTouchResume();
         return;
       }
     }
 
     if (zoomMode === "click" && !wasMoved) {
-      if (isZoomed) {
-        setZoomScale(1);
+      if (zoomScaleRef.current > 1.01) {
+        updateZoomScale(1);
         setOrigin({ x: 50, y: 50 });
+        scheduleTouchResume();
       } else {
         setOrigin(
           computeOriginFromPoint(
@@ -311,14 +467,25 @@ export default function DishImageCarousel({
             event.currentTarget.getBoundingClientRect(),
           ),
         );
-        setZoomScale(2.2);
+        updateZoomScale(2.2);
+        clearResumeTimeout();
       }
+      return;
+    }
+
+    if (zoomScaleRef.current <= 1.01) {
+      scheduleTouchResume();
+    } else {
+      clearResumeTimeout();
     }
   };
 
   const handlePointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;
     cleanupPointer(event.pointerId);
+    if (activePointersRef.current.size === 0 && zoomScaleRef.current <= 1.01) {
+      scheduleTouchResume();
+    }
   };
 
   const handlePointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -327,9 +494,12 @@ export default function DishImageCarousel({
     if (zoomMode === "hover") {
       setIsHovered(false);
       setOrigin({ x: 50, y: 50 });
-    } else if (zoomMode === "click") {
-      setZoomScale(1);
-      setOrigin({ x: 50, y: 50 });
+      setIsPaused(false);
+      return;
+    }
+
+    if (zoomScaleRef.current <= 1.01) {
+      setIsPaused(false);
     }
   };
 
@@ -353,8 +523,8 @@ export default function DishImageCarousel({
     }
 
     event.stopPropagation();
-    if (isZoomed) {
-      setZoomScale(1);
+    if (zoomScaleRef.current > 1.01) {
+      updateZoomScale(1);
       setOrigin({ x: 50, y: 50 });
     } else {
       setOrigin(
@@ -364,7 +534,7 @@ export default function DishImageCarousel({
           event.currentTarget.getBoundingClientRect(),
         ),
       );
-      setZoomScale(2.2);
+      updateZoomScale(2.2);
     }
   };
 
@@ -399,6 +569,11 @@ export default function DishImageCarousel({
   return (
     <div
       onClick={handleContainerClick}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       onPointerEnter={handlePointerEnter}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -408,21 +583,38 @@ export default function DishImageCarousel({
       style={{ touchAction }}
       className={`relative ${aspectClassName} w-full overflow-hidden bg-background select-none ${cursorClass} ${className}`}
     >
-      <Image
-        src={activeSrc}
-        alt={alt}
-        fill
-        draggable={false}
-        className={`object-cover object-center ${
-          isPinching || isDraggingTouch
-            ? "transition-none"
-            : "transition-transform duration-300 ease-out"
-        }`}
-        style={{
-          transform: `scale(${currentScale})`,
-          transformOrigin: `${origin.x}% ${origin.y}%`,
-        }}
-      />
+      {safeImages.map((src, idx) => {
+        const isActive = idx === safeIndex;
+        return (
+          <div
+            key={`${src}-${idx}`}
+            aria-hidden={!isActive}
+            className={`absolute inset-0 transition-all duration-500 ease-in-out ${
+              isActive
+                ? "opacity-100 z-0"
+                : "opacity-0 pointer-events-none z-0"
+            }`}
+          >
+            <Image
+              src={src}
+              alt={alt}
+              fill
+              draggable={false}
+              className={`object-cover object-center ${
+                isPinching || isDraggingTouch
+                  ? "transition-none"
+                  : "transition-transform duration-300 ease-out"
+              }`}
+              style={{
+                transform: isActive ? `scale(${currentScale})` : "scale(1)",
+                transformOrigin: isActive
+                  ? `${origin.x}% ${origin.y}%`
+                  : "50% 50%",
+              }}
+            />
+          </div>
+        );
+      })}
 
       {showTouchHint && (
         <div className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/15 bg-black/65 px-3 py-1 text-[11px] font-medium text-white/90 backdrop-blur-xs shadow-sm">
@@ -437,10 +629,10 @@ export default function DishImageCarousel({
           <button
             type="button"
             onClick={goPrev}
-            onPointerDown={stopControlEvent}
+            onPointerDown={handleControlPointerDown}
             onPointerMove={stopControlEvent}
-            onPointerUp={stopControlEvent}
-            onPointerCancel={stopControlEvent}
+            onPointerUp={handleControlPointerUp}
+            onPointerCancel={handleControlPointerUp}
             aria-label="Foto anterior"
             className={`absolute left-2 z-30 flex items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-xs transition-colors hover:border-primary hover:bg-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
               compactControls
@@ -457,10 +649,10 @@ export default function DishImageCarousel({
           <button
             type="button"
             onClick={goNext}
-            onPointerDown={stopControlEvent}
+            onPointerDown={handleControlPointerDown}
             onPointerMove={stopControlEvent}
-            onPointerUp={stopControlEvent}
-            onPointerCancel={stopControlEvent}
+            onPointerUp={handleControlPointerUp}
+            onPointerCancel={handleControlPointerUp}
             aria-label="Foto siguiente"
             className={`absolute right-2 z-30 flex items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-xs transition-colors hover:border-primary hover:bg-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
               compactControls
@@ -476,10 +668,10 @@ export default function DishImageCarousel({
 
           <div
             onClick={stopControlEvent}
-            onPointerDown={stopControlEvent}
+            onPointerDown={handleControlPointerDown}
             onPointerMove={stopControlEvent}
-            onPointerUp={stopControlEvent}
-            onPointerCancel={stopControlEvent}
+            onPointerUp={handleControlPointerUp}
+            onPointerCancel={handleControlPointerUp}
             className={`absolute z-30 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 backdrop-blur-xs ${
               compactControls
                 ? "top-3 right-3"
@@ -493,11 +685,12 @@ export default function DishImageCarousel({
                 aria-label={`Ver foto ${idx + 1}`}
                 onClick={(e) => {
                   e.stopPropagation();
+                  bumpInteraction();
                   onIndexChange(idx);
                 }}
-                onPointerDown={stopControlEvent}
-                onPointerUp={stopControlEvent}
-                onPointerCancel={stopControlEvent}
+                onPointerDown={handleControlPointerDown}
+                onPointerUp={handleControlPointerUp}
+                onPointerCancel={handleControlPointerUp}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
                   idx === safeIndex
                     ? "w-4 bg-primary"

@@ -24,8 +24,12 @@ export interface StoreProduct {
 
 export interface StoreCategoryMeta {
   id: string;
+  slug: string;
   name: string;
   shortName: string;
+  icon?: string;
+  sortOrder: number;
+  active: boolean;
 }
 
 export interface StorePromotion {
@@ -71,25 +75,107 @@ export interface SiteSettings {
 }
 
 export interface StoreState {
+  categories: StoreCategoryMeta[];
   products: StoreProduct[];
   promotions: StorePromotion[];
   featuredBanner: FeaturedBannerConfig;
   settings: SiteSettings;
 }
 
-export const STORE_CATEGORIES: StoreCategoryMeta[] = [
-  { id: "carta", name: "Platos Carta", shortName: "Carta" },
-  { id: "almuerzos", name: "Almuerzos Antorcha", shortName: "Almuerzos" },
-  { id: "especiales", name: "Especialidades", shortName: "Especiales" },
-  { id: "pescados", name: "Pescados", shortName: "Pescados" },
-  { id: "mariscos", name: "Mariscos", shortName: "Mariscos" },
-  { id: "picadas", name: "Picadas", shortName: "Picadas" },
-  { id: "menu-dia", name: "Menú del Día", shortName: "Menú Día" },
-  { id: "corrientes", name: "Corriente o Normal", shortName: "Corriente" },
-  { id: "parrilla", name: "A la Parrilla", shortName: "Parrilla" },
-  { id: "chuletas", name: "Chuletas", shortName: "Chuletas" },
-  { id: "principios", name: "Principios", shortName: "Principios" },
+export const INITIAL_CATEGORIES: StoreCategoryMeta[] = [
+  {
+    id: "especialidades",
+    slug: "especialidades",
+    name: "Especialidades",
+    shortName: "Especiales",
+    icon: "star",
+    sortOrder: 1,
+    active: true,
+  },
+  {
+    id: "pescados",
+    slug: "pescados",
+    name: "Pescados",
+    shortName: "Pescados",
+    icon: "fish",
+    sortOrder: 2,
+    active: true,
+  },
+  {
+    id: "camarones-al-gusto",
+    slug: "camarones-al-gusto",
+    name: "Camarones al Gusto",
+    shortName: "Camarones",
+    icon: "shell",
+    sortOrder: 3,
+    active: true,
+  },
+  {
+    id: "arroces",
+    slug: "arroces",
+    name: "Arroces",
+    shortName: "Arroces",
+    icon: "flame",
+    sortOrder: 4,
+    active: true,
+  },
+  {
+    id: "carnes",
+    slug: "carnes",
+    name: "Carnes",
+    shortName: "Carnes",
+    icon: "beef",
+    sortOrder: 5,
+    active: true,
+  },
+  {
+    id: "chuletas",
+    slug: "chuletas",
+    name: "Chuletas",
+    shortName: "Chuletas",
+    icon: "utensils",
+    sortOrder: 6,
+    active: true,
+  },
+  {
+    id: "picadas",
+    slug: "picadas",
+    name: "Picadas",
+    shortName: "Picadas",
+    icon: "layers",
+    sortOrder: 7,
+    active: true,
+  },
+  {
+    id: "almuerzos",
+    slug: "almuerzos",
+    name: "Almuerzos",
+    shortName: "Almuerzos",
+    icon: "sun",
+    sortOrder: 8,
+    active: true,
+  },
+  {
+    id: "adicionales-y-salsas",
+    slug: "adicionales-y-salsas",
+    name: "Adicionales y Salsas",
+    shortName: "Adicionales",
+    icon: "plus-circle",
+    sortOrder: 9,
+    active: true,
+  },
+  {
+    id: "bebidas",
+    slug: "bebidas",
+    name: "Bebidas",
+    shortName: "Bebidas",
+    icon: "cup-soda",
+    sortOrder: 10,
+    active: true,
+  },
 ];
+
+export const STORE_CATEGORIES = INITIAL_CATEGORIES;
 
 export const PRODUCT_TAGS: Exclude<ProductTag, "">[] = [
   "Nuevo",
@@ -100,13 +186,92 @@ export const PRODUCT_TAGS: Exclude<ProductTag, "">[] = [
 
 export const formatCOP = (value: number) => `$${value.toLocaleString("es-CO")}`;
 
+const SHORT_NAME_BY_SLUG: Record<string, string> = {
+  especialidades: "Especiales",
+  "camarones-al-gusto": "Camarones",
+  "adicionales-y-salsas": "Adicionales",
+};
+
+const CATEGORY_ALIASES_BY_SLUG: Record<string, string[]> = {
+  especialidades: ["especialidades", "especiales", "carta"],
+  pescados: ["pescados"],
+  "camarones-al-gusto": ["camarones", "camarones-al-gusto"],
+  arroces: ["arroces"],
+  carnes: ["carnes", "parrilla"],
+  chuletas: ["chuletas"],
+  picadas: ["picadas"],
+  almuerzos: ["almuerzos", "menu-dia", "corrientes"],
+  "adicionales-y-salsas": [
+    "adicionales",
+    "adicionales-y-salsas",
+    "principios",
+  ],
+  bebidas: ["bebidas"],
+};
+
+export function toCategorySlug(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function deriveCategoryShortName(name: string): string {
+  const trimmed = name.trim();
+  const slug = toCategorySlug(trimmed);
+  return SHORT_NAME_BY_SLUG[slug] || trimmed;
+}
+
 /**
- * Returns category metadata for a given categoryId, or undefined if not found.
+ * Returns category metadata matching `product.categoryId`:
+ * 1) exact match against `categoria.slug` (primary link used by productos.category_id)
+ * 2) exact match against `categoria.id`
+ * 3) legacy slug/alias match against category name or shortName
  */
 export function getCategoryMeta(
   categoryId: string,
+  categoriesList: StoreCategoryMeta[] = INITIAL_CATEGORIES,
 ): StoreCategoryMeta | undefined {
-  return STORE_CATEGORIES.find((cat) => cat.id === categoryId);
+  const bySlug = categoriesList.find((cat) => cat.slug === categoryId);
+  if (bySlug) return bySlug;
+
+  const byId = categoriesList.find((cat) => cat.id === categoryId);
+  if (byId) return byId;
+
+  const targetSlug = toCategorySlug(categoryId);
+  if (!targetSlug) return undefined;
+
+  return categoriesList.find((cat) => {
+    const slugNorm = toCategorySlug(cat.slug);
+    const nameSlug = toCategorySlug(cat.name);
+    const shortSlug = toCategorySlug(cat.shortName);
+    if (
+      slugNorm === targetSlug ||
+      nameSlug === targetSlug ||
+      shortSlug === targetSlug
+    ) {
+      return true;
+    }
+    const aliases = CATEGORY_ALIASES_BY_SLUG[slugNorm] || CATEGORY_ALIASES_BY_SLUG[nameSlug];
+    return Boolean(aliases && aliases.includes(targetSlug));
+  });
+}
+
+/**
+ * Checks whether a product's `categoryId` belongs to a given category item.
+ */
+export function doesProductBelongToCategory(
+  productCategoryId: string,
+  category: StoreCategoryMeta,
+  categoriesList: StoreCategoryMeta[] = INITIAL_CATEGORIES,
+): boolean {
+  if (productCategoryId === category.slug || productCategoryId === category.id) {
+    return true;
+  }
+  const resolved = getCategoryMeta(productCategoryId, categoriesList);
+  return resolved?.slug === category.slug;
 }
 
 /**
@@ -186,322 +351,91 @@ export function getProductGallery(product: {
 
 const createFishPreparations = (prices: {
   frito: number;
-  ajillo: number;
   encocado: number;
-  criolla: number;
   camarones: number;
   marinera: number;
+  ajillo: number;
+  criolla: number;
 }): PreparacionOption[] => [
   { nombre: "Frito", precio: prices.frito },
-  { nombre: "Al ajillo", precio: prices.ajillo },
   { nombre: "Encocado", precio: prices.encocado },
-  { nombre: "A la criolla", precio: prices.criolla },
-  { nombre: "En salsa de camarones", precio: prices.camarones },
-  { nombre: "En salsa marinera", precio: prices.marinera },
+  { nombre: "Salsa de Camarón", precio: prices.camarones },
+  { nombre: "Salsa Marinera", precio: prices.marinera },
+  { nombre: "Al Ajillo", precio: prices.ajillo },
+  { nombre: "A la Criolla", precio: prices.criolla },
 ];
 
+const SHRIMP_PHOTO_URL =
+  "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop";
+const ARROZ_ANTORCHA_URL =
+  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/arrozantorcha-25Vl8zyEgQxZrGDzafdHwiMW30ajEB.jpg";
+const ARROZ_CAMARONES_URL =
+  "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=800&h=600&fit=crop";
+
 export const INITIAL_PRODUCTS: StoreProduct[] = [
-  // Platos Carta
+  // 1. Especialidades
   {
-    id: "carta-3",
-    name: "Tostón",
-    descripcion:
-      "Crujiente patacón de plátano verde servido con carne desmechada en salsa, acompañado de arroz blanco, ensalada de papa y ensalada fresca.",
-    categoryId: "carta",
-    price: 15000,
-    image: "/img/toston.jpg",
-    images: ["/img/toston.jpg"],
-    tag: "Nuevo",
-    active: true,
-  },
-  {
-    id: "esp-1",
-    name: "Bistec a Caballo",
-    descripcion:
-      "Corte de carne preparado en guiso tradicional de tomate y cebolla, coronado con huevos fritos y acompañado de arroz blanco, plátano maduro y ensalada.",
-    categoryId: "carta",
-    price: 180000,
-    image: "/img/bistcaballo.jpg",
-    images: ["/img/bistcaballo.jpg"],
-    tag: "Popular",
-    active: true,
-  },
-  {
-    id: "corr-2",
-    name: "Chuletón",
-    descripcion:
-      "Jugoso corte de chuleta servido en salsa con cebolla, acompañado de arroz blanco, frijoles, tajada de plátano maduro y ensalada fresca.",
-    categoryId: "carta",
-    price: 25000,
-    image: "/img/chuleton.jpg",
-    images: ["/img/chuleton.jpg"],
-    featured: true,
-    active: true,
-  },
-  {
-    id: "corr-3",
-    name: "Pollo en Salsa",
-    descripcion:
-      "Presa de pollo cocida en salsa de la casa, acompañada de frijoles, tajada de plátano maduro y ensalada fresca.",
-    categoryId: "carta",
-    price: 28000,
-    image: "/img/polloensalsa.jpg",
-    images: ["/img/polloensalsa.jpg"],
-    active: true,
-  },
-  {
-    id: "corr-4",
-    name: "Rollito de Carne",
-    descripcion:
-      "Rollito de carne bañado en salsa cremosa, servido con papas doradas, arroz blanco, plátano maduro y ensalada fresca.",
-    categoryId: "carta",
-    price: 22000,
-    image: "/img/rolode carne.jpg",
-    images: ["/img/rolode carne.jpg"],
-    active: true,
-  },
-  {
-    id: "chef-4",
-    name: "Arroz de Pollo",
-    descripcion:
-      "Arroz con pollo tradicional acompañado de papas a la francesa, ensalada fresca y salsa.",
-    categoryId: "carta",
-    price: 115000,
-    image: "/img/arrozdepollo.jpg",
-    images: ["/img/arrozdepollo.jpg"],
-    tag: "Más Vendido",
-    featured: true,
-    active: true,
-  },
-
-  // Almuerzos Antorcha
-  {
-    id: "alm-1",
-    name: "Sancocho de Pescado",
-    subcategoria: "Sopas",
-    descripcion:
-      "Sancocho tradicional preparado con pescado en caldo casero de la casa, servido caliente con todo el sabor tradicional.",
-    categoryId: "almuerzos",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
-    active: true,
-  },
-  {
-    id: "alm-2",
-    name: "Frijolada",
-    subcategoria: "Sopas",
-    descripcion:
-      "Frijolada tradicional de cocción lenta con sabor casero, ideal para disfrutar en el almuerzo.",
-    categoryId: "almuerzos",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
-    active: true,
-  },
-  {
-    id: "corr-5",
-    name: "Sancocho de Gallina",
-    subcategoria: "Sopas",
-    descripcion:
-      "Tradicional sancocho con gallina criolla, papa, yuca y plátano, servido caliente con todo el sabor casero.",
-    categoryId: "almuerzos",
-    price: 24000,
-    image:
-      "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&h=600&fit=crop",
-    images: [
-      "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&h=600&fit=crop",
-    ],
-    tag: "Nuevo",
-    active: true,
-  },
-  {
-    id: "esp-3",
-    name: "Arroz Antorcha",
-    subcategoria: "Arroces",
-    descripcion:
-      "Arroz especial de la casa salteado con combinación de carnes, chorizo y verduras.",
-    categoryId: "almuerzos",
-    price: 38000,
-    image:
-      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/arrozantorcha-25Vl8zyEgQxZrGDzafdHwiMW30ajEB.jpg",
-    images: [
-      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/arrozantorcha-25Vl8zyEgQxZrGDzafdHwiMW30ajEB.jpg",
-    ],
-    tag: "Popular",
-    featured: true,
-    active: true,
-  },
-  {
-    id: "alm-3",
-    name: "Arroz Endiablado",
-    subcategoria: "Arroces",
-    descripcion:
-      "Arroz especial preparado al estilo de la casa con un toque intenso y picante.",
-    categoryId: "almuerzos",
-    price: 38000,
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
-    active: true,
-  },
-  {
-    id: "alm-4",
-    name: "Arroz Marinero",
-    subcategoria: "Arroces",
-    descripcion:
-      "Arroz marinero salteado con frutos del mar y sazón tradicional de la casa.",
-    categoryId: "almuerzos",
-    price: 35000,
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
-    active: true,
-  },
-  {
-    id: "mar-5",
-    name: "Arroz con Camarones",
-    subcategoria: "Arroces",
-    descripcion:
-      "Arroz preparado con camarones salteados y sazón tradicional de la casa.",
-    categoryId: "almuerzos",
-    price: 35000,
-    image:
-      "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=800&h=600&fit=crop",
-    images: [
-      "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=800&h=600&fit=crop",
-    ],
-    active: true,
-  },
-
-  // Especialidades
-  {
-    id: "mar-3",
+    id: "esp-cazuela-mariscos",
     name: "Cazuela de Mariscos",
     descripcion:
-      "Cazuela caliente de mariscos preparada en salsa cremosa de la casa y servida en recipiente de barro tradicional.",
-    categoryId: "especiales",
+      "Cazuela cremosa de mariscos preparada al estilo de la casa, acompañada de arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "especialidades",
     price: 42000,
     image: "/img/casuela.jpg",
     images: ["/img/casuela.jpg"],
     tag: "Popular",
+    featured: true,
     active: true,
   },
   {
-    id: "esp-5",
+    id: "esp-cazuela-camarones",
     name: "Cazuela de Camarones",
     descripcion:
-      "Cazuela cremosa preparada con camarones frescos en salsa tradicional de la casa, servida caliente en barro.",
-    categoryId: "especiales",
+      "Cazuela caliente de camarones frescos en salsa tradicional de la casa, acompañada de arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "especialidades",
     price: 36000,
     image: "/img/casuela.jpg",
     images: ["/img/casuela.jpg"],
     tag: "Nuevo",
     active: true,
   },
-  {
-    id: "esp-6",
-    name: "Camarones al Gusto",
-    descripcion:
-      "Camarones preparados a tu elección entre encocados, apanados, ceviche, al ajillo o cóctel.",
-    categoryId: "especiales",
-    price: 32000,
-    priceDisplay: "Desde $32.000",
-    preparaciones: [
-      { nombre: "Encocados", precio: 34000 },
-      { nombre: "Apanados", precio: 32000 },
-      { nombre: "Ceviche", precio: 32000, image: "/img/ceviche.jpg" },
-      { nombre: "Al ajillo", precio: 34000 },
-      { nombre: "Cóctel", precio: 32000 },
-    ],
-    image:
-      "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop",
-    images: [
-      "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop",
-      "/img/ceviche.jpg",
-    ],
-    active: true,
-  },
 
-  // Pescados
+  // 2. Pescados
   {
-    id: "carta-5",
-    name: "Tilapia",
-    descripcion:
-      "Tilapia fresca preparada a tu elección (frita, al ajillo, encocada, a la criolla, en salsa de camarones o en salsa marinera), acompañada de arroz blanco, patacones, ensalada fresca y limón.",
-    categoryId: "pescados",
-    price: 27000,
-    priceDisplay: "Desde $27.000",
-    preparaciones: createFishPreparations({
-      frito: 27000,
-      ajillo: 30000,
-      encocado: 30000,
-      criolla: 30000,
-      camarones: 35000,
-      marinera: 35000,
-    }),
-    image: "/img/tilapia.jpg",
-    images: ["/img/tilapia.jpg"],
-    tag: "Popular",
-    active: true,
-  },
-  {
-    id: "carta-4",
+    id: "pes-sierra",
     name: "Sierra",
     descripcion:
-      "Pescado sierra preparado a elección en seis estilos tradicionales, servido con arroz blanco, patacones, ensalada fresca y limón.",
+      "Pescado sierra preparado a tu elección, servido con arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo; en pescado frito el principio es gratis si lo desea.",
     categoryId: "pescados",
     price: 28000,
     priceDisplay: "Desde $28.000",
     preparaciones: createFishPreparations({
       frito: 28000,
-      ajillo: 32000,
       encocado: 32000,
-      criolla: 32000,
       camarones: 37000,
       marinera: 40000,
+      ajillo: 32000,
+      criolla: 32000,
     }),
     image: "/img/sierra carta.jpg",
     images: ["/img/sierra carta.jpg"],
     active: true,
   },
   {
-    id: "mar-4",
-    name: "Trucha",
-    descripcion:
-      "Trucha fresca preparada al gusto (frita, al ajillo, encocada, a la criolla, en salsa de camarones o marinera), acompañada de arroz blanco, patacones y ensalada fresca.",
-    categoryId: "pescados",
-    price: 24000,
-    priceDisplay: "Desde $24.000",
-    preparaciones: createFishPreparations({
-      frito: 24000,
-      ajillo: 28000,
-      encocado: 28000,
-      criolla: 28000,
-      camarones: 30000,
-      marinera: 32000,
-    }),
-    image: "/img/truchaensaladecamaron.jpg",
-    images: ["/img/truchaensaladecamaron.jpg"],
-    tag: "Imperdible",
-    featured: true,
-    active: true,
-  },
-  {
-    id: "mar-1",
+    id: "pes-pargo",
     name: "Pargo",
     descripcion:
-      "Pargo preparado a elección (frito, al ajillo, encocado, a la criolla, en salsa de camarones o en salsa marinera), servido con arroz blanco, patacones, ensalada fresca y limón.",
+      "Pargo fresco preparado a tu elección, servido con arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo; en pescado frito el principio es gratis si lo desea.",
     categoryId: "pescados",
     price: 35000,
     priceDisplay: "Desde $35.000",
     preparaciones: createFishPreparations({
       frito: 35000,
-      ajillo: 38000,
       encocado: 38000,
-      criolla: 38000,
       camarones: 43000,
       marinera: 43000,
+      ajillo: 38000,
+      criolla: 38000,
     }),
     image: "/img/pargo.jpg",
     images: ["/img/pargo.jpg"],
@@ -509,197 +443,309 @@ export const INITIAL_PRODUCTS: StoreProduct[] = [
     active: true,
   },
   {
-    id: "pes-5",
+    id: "pes-tilapia",
+    name: "Tilapia",
+    descripcion:
+      "Tilapia fresca preparada a tu elección, servida con arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo; en pescado frito el principio es gratis si lo desea.",
+    categoryId: "pescados",
+    price: 27000,
+    priceDisplay: "Desde $27.000",
+    preparaciones: createFishPreparations({
+      frito: 27000,
+      encocado: 30000,
+      camarones: 35000,
+      marinera: 35000,
+      ajillo: 30000,
+      criolla: 30000,
+    }),
+    image: "/img/tilapia.jpg",
+    images: ["/img/tilapia.jpg"],
+    tag: "Popular",
+    active: true,
+  },
+  {
+    id: "pes-pelada",
     name: "Pelada",
     descripcion:
-      "Pescado pelada preparado a tu elección entre nuestras seis preparaciones tradicionales de la casa.",
+      "Pescado pelada preparado a tu elección, servido con arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo; en pescado frito el principio es gratis si lo desea.",
     categoryId: "pescados",
     price: 35000,
     priceDisplay: "Desde $35.000",
     preparaciones: createFishPreparations({
       frito: 35000,
-      ajillo: 38000,
       encocado: 38000,
-      criolla: 38000,
       camarones: 43000,
       marinera: 43000,
+      ajillo: 38000,
+      criolla: 38000,
     }),
     image: "/placeholder.svg",
     images: ["/placeholder.svg"],
     active: true,
   },
-
-  // Mariscos
   {
-    id: "mar-2",
-    name: "Camarones al Ajillo",
+    id: "pes-trucha",
+    name: "Trucha",
     descripcion:
-      "Camarones frescos salteados al ajillo con ajo y sazón de la casa.",
-    categoryId: "mariscos",
-    price: 34000,
-    image:
-      "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop",
-    images: [
-      "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=800&h=600&fit=crop",
-    ],
+      "Trucha fresca preparada a tu elección, acompañada de arroz blanco, patacones y ensalada fresca. Incluye sopa y bebida en hora del almuerzo; en pescado frito el principio es gratis si lo desea.",
+    categoryId: "pescados",
+    price: 24000,
+    priceDisplay: "Desde $24.000",
+    preparaciones: createFishPreparations({
+      frito: 24000,
+      encocado: 28000,
+      camarones: 30000,
+      marinera: 32000,
+      ajillo: 28000,
+      criolla: 28000,
+    }),
+    image: "/img/truchaensaladecamaron.jpg",
+    images: ["/img/truchaensaladecamaron.jpg"],
+    tag: "Imperdible",
+    featured: true,
     active: true,
   },
+
+  // 3. Camarones al Gusto
   {
-    id: "carta-6",
-    name: "Ceviche",
+    id: "esp-6",
+    name: "Camarones",
     descripcion:
-      "Ceviche de camarones en salsa roja con cebolla, cilantro y tiras crocantes de plátano verde.",
-    categoryId: "mariscos",
+      "Camarones preparados a tu elección entre encocados, apanados, ceviche, al ajillo o cóctel. Acompañados de arroz blanco, patacones y ensalada fresca (cóctel con galletas saltín y ceviche con chips de plátano); incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "camarones-al-gusto",
     price: 32000,
-    image: "/img/ceviche.jpg",
-    images: ["/img/ceviche.jpg"],
-    active: true,
-  },
-
-  // Picadas
-  {
-    id: "pic-1",
-    name: "Picada Personal",
-    descripcion:
-      "Porción individual con selección de carnes a la brasa, papas a la francesa, plátano maduro, tomate, limón y salsa de la casa.",
-    categoryId: "picadas",
-    price: 30000,
-    image: "/img/costilascarta.jpg",
-    images: ["/img/costilascarta.jpg"],
-    active: true,
-  },
-  {
-    id: "pic-2",
-    name: "Picada XL",
-    descripcion:
-      "Picada ideal para dos personas con variedad de carnes, papas a la francesa, plátano maduro, limón y salsa de la casa.",
-    categoryId: "picadas",
-    price: 45000,
-    image: "/img/costilascarta.jpg",
-    images: ["/img/costilascarta.jpg"],
+    priceDisplay: "Desde $32.000",
+    preparaciones: [
+      { nombre: "Encocados", precio: 34000 },
+      { nombre: "Apanados", precio: 32000 },
+      { nombre: "Ceviche", precio: 34000, image: "/img/ceviche.jpg" },
+      { nombre: "Al ajillo", precio: 34000 },
+      { nombre: "Cóctel", precio: 34000 },
+    ],
+    image: SHRIMP_PHOTO_URL,
+    images: [SHRIMP_PHOTO_URL, "/img/ceviche.jpg"],
     tag: "Popular",
     active: true,
   },
+
+  // 4. Arroces
   {
-    id: "pic-3",
-    name: "Picada XXL",
+    id: "alm-3",
+    name: "Arroz Endiablado",
     descripcion:
-      "Abundante picada para compartir entre tres o cuatro personas con variedad de carnes, papas, plátano maduro y salsa de la casa.",
-    categoryId: "picadas",
-    price: 65000,
-    image: "/img/costilascarta.jpg",
-    images: ["/img/costilascarta.jpg"],
+      "Arroz especial preparado al estilo de la casa con un toque intenso, acompañado de ensalada y patacones. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "arroces",
+    price: 38000,
+    image: ARROZ_ANTORCHA_URL,
+    images: [ARROZ_ANTORCHA_URL],
     active: true,
   },
-
-  // Menú del Día
   {
-    id: "carta-1",
-    name: "Bandeja Paisa",
+    id: "alm-4",
+    name: "Arroz Marinero",
     descripcion:
-      "Tradicional bandeja paisa servida en cazuela de barro con frijoles, chicharrón, carne molida, chorizo, huevo frito, aguacate y plátano maduro.",
-    categoryId: "menu-dia",
-    price: 30000,
-    image: "/img/bandejapaisa.jpg",
-    images: ["/img/bandejapaisa.jpg"],
+      "Arroz marinero salteado con frutos del mar, acompañado de ensalada y patacones. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "arroces",
+    price: 35000,
+    image: ARROZ_CAMARONES_URL,
+    images: [ARROZ_CAMARONES_URL],
+    active: true,
+  },
+  {
+    id: "esp-3",
+    name: "Arroz Antorcha",
+    descripcion:
+      "Arroz especial de la casa salteado con combinación de carnes, chorizo y verduras, acompañado de ensalada y patacones. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "arroces",
+    price: 38000,
+    image: ARROZ_ANTORCHA_URL,
+    images: [ARROZ_ANTORCHA_URL],
     tag: "Popular",
     featured: true,
     active: true,
   },
   {
-    id: "esp-4",
-    name: "Chicharrón",
+    id: "mar-5",
+    name: "Arroz con Camarones",
     descripcion:
-      "Chicharrón crocante de cerdo acompañado de arroz blanco, plátano maduro, ensalada fresca y limón.",
-    categoryId: "menu-dia",
-    price: 17000,
-    image: "/img/chicharon.jpg",
-    images: ["/img/chicharon.jpg"],
+      "Arroz preparado con camarones salteados y sazón tradicional de la casa, acompañado de ensalada y patacones. Incluye sopa y bebida en hora del almuerzo.",
+    categoryId: "arroces",
+    price: 35000,
+    image: ARROZ_CAMARONES_URL,
+    images: [ARROZ_CAMARONES_URL],
     active: true,
   },
+
+  // 5. Carnes
   {
-    id: "dia-3",
-    name: "Filete de Tilapia",
+    id: "car-res",
+    name: "Res",
     descripcion:
-      "Filete de tilapia cocinado al punto ideal y servido como plato especial en nuestro menú del día.",
-    categoryId: "menu-dia",
-    price: 21000,
-    image: "/img/tilapia.jpg",
-    images: ["/img/tilapia.jpg"],
-    active: true,
-  },
-  {
-    id: "esp-2",
-    name: "Chorizo",
-    descripcion:
-      "Chorizos asados acompañados de arroz blanco, papa cocida, ensalada fría, salsa de la casa y limón.",
-    categoryId: "menu-dia",
-    price: 15000,
-    image: "/img/chorizo.jpg",
-    images: ["/img/chorizo.jpg"],
-    active: true,
-  },
-  {
-    id: "carta-2",
-    name: "Costillas",
-    descripcion:
-      "Jugosas costillas disponibles ahumadas, en salsa BBQ o en salsa de coco, acompañadas de arroz blanco, frijoles, huevo frito, plátano maduro y ensalada fresca.",
-    categoryId: "menu-dia",
-    price: 17000,
+      "Corte de carne de res a tu elección, servido con ensalada, papas a la francesa y maduro o patacón (incluye arroz en bistec a caballo y encebollado).",
+    categoryId: "carnes",
+    price: 27000,
+    priceDisplay: "Desde $27.000",
     preparaciones: [
-      { nombre: "Ahumadas", precio: 17000 },
-      { nombre: "En salsa BBQ", precio: 17000 },
-      { nombre: "En salsa de coco", precio: 17000 },
+      { nombre: "Parrilla", precio: 27000, image: "/img/carne res.jpg" },
+      { nombre: "Salsa de Coco", precio: 28000 },
+      { nombre: "Salsa BBQ", precio: 28000 },
+      {
+        nombre: "Bistec a Caballo",
+        precio: 28000,
+        image: "/img/bistcaballo.jpg",
+      },
     ],
-    image: "/img/bandejacostilla.jpg",
-    images: ["/img/bandejacostilla.jpg"],
+    image: "/img/carne res.jpg",
+    images: ["/img/carne res.jpg", "/img/bistcaballo.jpg"],
+    tag: "Popular",
+    featured: true,
     active: true,
   },
   {
-    id: "dia-6",
-    name: "Carne en Bistec",
+    id: "car-pollo",
+    name: "Pollo",
     descripcion:
-      "Carne preparada en salsa tipo bistec con proteína a elegir entre res, cerdo o pollo, acompañada de arroz blanco, papas a la francesa y ensalada fresca.",
-    categoryId: "menu-dia",
-    price: 15000,
+      "Pechuga de pollo preparada a tu elección, servida con ensalada, papas a la francesa y maduro o patacón.",
+    categoryId: "carnes",
+    price: 27000,
+    priceDisplay: "Desde $27.000",
     preparaciones: [
-      { nombre: "Res", precio: 15000 },
-      { nombre: "Cerdo", precio: 15000 },
-      { nombre: "Pollo", precio: 15000 },
+      { nombre: "Parrilla", precio: 27000 },
+      { nombre: "Salsa de Coco", precio: 28000 },
+      { nombre: "Salsa BBQ", precio: 28000 },
     ],
-    image: "/img/carnebiste.jpg",
-    images: ["/img/carnebiste.jpg"],
+    image: "/img/polloensalsa.jpg",
+    images: ["/img/polloensalsa.jpg"],
     active: true,
   },
   {
-    id: "dia-7",
-    name: "Carne Encebollada",
+    id: "car-cerdo",
+    name: "Cerdo",
     descripcion:
-      "Corte a elegir entre res, cerdo o pollo salteado con cebolla en su punto de cocción.",
-    categoryId: "menu-dia",
-    price: 15000,
+      "Corte de carne de cerdo preparado a tu elección, servido con ensalada, papas a la francesa y maduro o patacón.",
+    categoryId: "carnes",
+    price: 27000,
+    priceDisplay: "Desde $27.000",
     preparaciones: [
-      { nombre: "Res", precio: 15000 },
-      { nombre: "Cerdo", precio: 15000 },
-      { nombre: "Pollo", precio: 15000 },
+      { nombre: "Parrilla", precio: 27000 },
+      { nombre: "Salsa de Coco", precio: 28000 },
+      { nombre: "Salsa BBQ", precio: 28000 },
     ],
     image: "/placeholder.svg",
     images: ["/placeholder.svg"],
     active: true,
   },
-
-  // Corriente o Normal
   {
-    id: "corr-6",
-    name: "Almuerzo Corriente o Normal",
+    id: "car-mixta",
+    name: "Mixta",
     descripcion:
-      "Almuerzo casero del día con proteína a elección, arroz blanco, grano o principio, plátano maduro y ensalada fresca.",
-    categoryId: "corrientes",
-    price: 14000,
-    priceDisplay: "$14.000 - $15.000",
+      "Combinación de carnes a tu elección, servida con ensalada, papas a la francesa y maduro o patacón.",
+    categoryId: "carnes",
+    price: 35000,
+    priceDisplay: "Desde $35.000",
     preparaciones: [
-      { nombre: "Opción $14.000", precio: 14000 },
-      { nombre: "Opción $15.000", precio: 15000 },
+      { nombre: "Parrilla", precio: 35000 },
+      { nombre: "Salsa de Coco", precio: 37000 },
+      { nombre: "Salsa BBQ", precio: 37000 },
+    ],
+    image: "/img/carne res.jpg",
+    images: ["/img/carne res.jpg"],
+    tag: "Imperdible",
+    active: true,
+  },
+  {
+    id: "car-costilla",
+    name: "Costilla",
+    descripcion:
+      "Costillas jugosas preparadas a tu elección, acompañadas de ensalada, papas a la francesa y maduro o patacón.",
+    categoryId: "carnes",
+    price: 27000,
+    priceDisplay: "Desde $27.000",
+    preparaciones: [
+      { nombre: "Parrilla", precio: 27000, image: "/img/costilascarta.jpg" },
+      { nombre: "Salsa de Coco", precio: 28000 },
+      {
+        nombre: "Salsa BBQ",
+        precio: 28000,
+        image: "/img/bandejacostilla.jpg",
+      },
+    ],
+    image: "/img/costilascarta.jpg",
+    images: ["/img/costilascarta.jpg", "/img/bandejacostilla.jpg"],
+    active: true,
+  },
+  {
+    id: "car-chorizo",
+    name: "Chorizo",
+    descripcion:
+      "Chorizo a la parrilla al carbón, acompañado de ensalada, papas a la francesa y maduro o patacón.",
+    categoryId: "carnes",
+    price: 15000,
+    priceDisplay: "$15.000",
+    preparaciones: [{ nombre: "Parrilla", precio: 15000 }],
+    image: "/img/chorizo.jpg",
+    images: ["/img/chorizo.jpg"],
+    active: true,
+  },
+
+  // 6. Chuletas
+  {
+    id: "chu-pollo",
+    name: "Chuleta de Pollo",
+    descripcion:
+      "Chuleta de pollo crocante servida con arroz, papas a la francesa, patacón o maduro y ensalada fresca.",
+    categoryId: "chuletas",
+    price: 24000,
+    image: "/img/chuleton.jpg",
+    images: ["/img/chuleton.jpg"],
+    active: true,
+  },
+  {
+    id: "chu-cerdo",
+    name: "Chuleta de Cerdo",
+    descripcion:
+      "Chuleta de cerdo dorada al estilo de la casa, acompañada de arroz, papas a la francesa, patacón o maduro y ensalada fresca.",
+    categoryId: "chuletas",
+    price: 24000,
+    image: "/img/chuleton.jpg",
+    images: ["/img/chuleton.jpg"],
+    tag: "Popular",
+    active: true,
+  },
+
+  // 7. Picadas
+  {
+    id: "pic-antorcha",
+    name: "Picada Antorcha",
+    descripcion:
+      "Picada con carne de res, cerdo, pollo, costilla y chorizo, acompañada de papas a la francesa, patacón o maduro y ensalada fresca.",
+    categoryId: "picadas",
+    price: 30000,
+    priceDisplay: "Desde $30.000",
+    preparaciones: [
+      { nombre: "Personal", precio: 30000 },
+      { nombre: "XL", precio: 45000 },
+      { nombre: "XXL", precio: 65000 },
+    ],
+    image: "/img/costilascarta.jpg",
+    images: ["/img/costilascarta.jpg"],
+    tag: "Más Vendido",
+    featured: true,
+    active: true,
+  },
+
+  // 8. Almuerzos
+  {
+    id: "alm-menu-dia",
+    name: "Menú del día",
+    descripcion:
+      "Almuerzo completo con sopa del día o sancocho de pescado, proteína, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 17000,
+    priceDisplay: "$17.000 / Domingos $20.000",
+    preparaciones: [
+      { nombre: "Lunes a Sábado", precio: 17000 },
+      { nombre: "Domingos", precio: 20000 },
     ],
     image: "/img/menudia.jpg",
     images: ["/img/menudia.jpg"],
@@ -707,104 +753,420 @@ export const INITIAL_PRODUCTS: StoreProduct[] = [
     active: true,
   },
   {
-    id: "corr-1",
-    name: "Almuerzo Ejecutivo",
+    id: "alm-pescado-frito",
+    name: "Pescado frito del día",
     descripcion:
-      "Sopa del día, arroz, proteína a elección, ensalada y jugo natural.",
-    categoryId: "corrientes",
-    price: 18000,
-    image:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&h=600&fit=crop",
-    images: [
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&h=600&fit=crop",
-    ],
-    active: true,
-  },
-
-  // A la Parrilla
-  {
-    id: "par-1",
-    name: "Carne de Res",
-    descripcion:
-      "Corte de carne de res asado a la parrilla al carbón, acompañado de arroz blanco, papa cocida, plátano maduro y ensalada fresca.",
-    categoryId: "parrilla",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
-    image: "/img/carne res.jpg",
-    images: ["/img/carne res.jpg"],
+      "Almuerzo con pescado frito del día, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 16000,
+    image: "/img/tilapia.jpg",
+    images: ["/img/tilapia.jpg"],
     active: true,
   },
   {
-    id: "par-2",
-    name: "Carne de Cerdo",
+    id: "alm-carnes-bistec",
+    name: "Carnes en bistec o encebollado",
     descripcion:
-      "Corte de carne de cerdo sellado a la parrilla con el sabor tradicional de la brasa.",
-    categoryId: "parrilla",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
+      "Almuerzo con carne en bistec o encebollado, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 15000,
+    image: "/img/carnebiste.jpg",
+    images: ["/img/carnebiste.jpg"],
     active: true,
   },
   {
-    id: "par-3",
-    name: "Filete de Pollo",
+    id: "alm-costilla",
+    name: "Costilla ahumada en salsa de coco o BBQ",
     descripcion:
-      "Filete de pechuga de pollo asado a la parrilla al carbón con sazón de la casa.",
-    categoryId: "parrilla",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
-    image: "/placeholder.svg",
-    images: ["/placeholder.svg"],
+      "Almuerzo con costilla ahumada en salsa de coco o BBQ, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 17000,
+    image: "/img/bandejacostilla.jpg",
+    images: ["/img/bandejacostilla.jpg"],
     active: true,
   },
-
-  // Chuletas
   {
-    id: "chu-1",
-    name: "Chuleta de Cerdo",
+    id: "alm-chuletas",
+    name: "Chuletas almuerzo",
     descripcion:
-      "Chuleta de cerdo dorada y preparada al estilo de la casa.",
-    categoryId: "chuletas",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
+      "Almuerzo con chuleta dorada, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 14000,
     image: "/img/chuleton.jpg",
     images: ["/img/chuleton.jpg"],
     active: true,
   },
   {
-    id: "chu-2",
-    name: "Chuleta de Pollo",
-    descripcion: "Chuleta de pollo dorada al estilo de la casa.",
-    categoryId: "chuletas",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
+    id: "alm-chorizo",
+    name: "Chorizo almuerzo",
+    descripcion:
+      "Almuerzo con chorizo asado, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 14000,
+    image: "/img/chorizo.jpg",
+    images: ["/img/chorizo.jpg"],
+    active: true,
+  },
+  {
+    id: "alm-carnes-parrilla",
+    name: "Carnes a la parrilla almuerzo",
+    descripcion:
+      "Almuerzo con carne a la parrilla, sopa del día o sancocho de pescado, arroz, principio (del día o fríjol), ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 14000,
+    image: "/img/carne res.jpg",
+    images: ["/img/carne res.jpg"],
+    active: true,
+  },
+  {
+    id: "alm-frijolada",
+    name: "Frijolada - Solo viernes",
+    descripcion:
+      "Frijolada especial disponible solo los viernes; incluye sopa o sancocho de pescado, proteína, arroz, principio, ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 16000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "alm-chicharron",
+    name: "Chicharrón - Solo viernes",
+    descripcion:
+      "Almuerzo de chicharrón crocante disponible solo los viernes; incluye sopa o sancocho de pescado, arroz, principio, ensalada, maduro o patacón y bebida.",
+    categoryId: "almuerzos",
+    price: 16000,
+    image: "/img/chicharon.jpg",
+    images: ["/img/chicharon.jpg"],
+    active: true,
+  },
+  {
+    id: "alm-bandeja-paisa",
+    name: "Bandeja Paisa - Solo viernes",
+    descripcion:
+      "Tradicional Bandeja Paisa disponible solo los viernes con frijoles, chicharrón, carne, chorizo, huevo frito, arroz, maduro y bebida.",
+    categoryId: "almuerzos",
+    price: 30000,
+    image: "/img/bandejapaisa.jpg",
+    images: ["/img/bandejapaisa.jpg"],
+    tag: "Popular",
+    active: true,
+  },
+
+  // 9. Adicionales y Salsas
+  {
+    id: "adi-patacon",
+    name: "Patacón",
+    descripcion: "Porción adicional de patacones crocantes de plátano verde.",
+    categoryId: "adicionales-y-salsas",
+    subcategoria: "Adicionales",
+    price: 4500,
+    image: "/img/toston.jpg",
+    images: ["/img/toston.jpg"],
+    active: true,
+  },
+  {
+    id: "adi-sopa",
+    name: "Sopa",
+    descripcion: "Porción adicional de sopa casera del día.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 7000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-arroz",
+    name: "Arroz",
+    descripcion: "Porción adicional de arroz blanco.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 3500,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-principio",
+    name: "Principio",
+    descripcion: "Porción adicional de principio del día o fríjol.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 4500,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-maduro",
+    name: "Maduro",
+    descripcion: "Porción adicional de tajadas de plátano maduro.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 4500,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-ensalada",
+    name: "Ensalada",
+    descripcion: "Porción adicional de ensalada fresca de la casa.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 4500,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-queso",
+    name: "Queso",
+    descripcion: "Porción adicional de queso fresco.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 7000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-papas-francesa",
+    name: "Papas a la francesa",
+    descripcion: "Porción adicional de papas a la francesa crocantes.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 7000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-papa-vapor",
+    name: "Papa al vapor",
+    descripcion: "Porción adicional de papa cocida al vapor.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 7000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-huevo-frito",
+    name: "Huevo frito",
+    descripcion: "Adición de huevo frito.",
+    categoryId: "adicionales",
+    subcategoria: "Adicionales",
+    price: 4500,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-salsa-bbq",
+    name: "Salsa BBQ",
+    descripcion: "Porción adicional de salsa BBQ de la casa.",
+    categoryId: "adicionales",
+    subcategoria: "Salsas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-salsa-encebollado",
+    name: "Salsa Encebollado",
+    descripcion: "Porción adicional de salsa encebollada tradicional.",
+    categoryId: "adicionales",
+    subcategoria: "Salsas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-salsa-bistec",
+    name: "Salsa Bistec",
+    descripcion: "Porción adicional de salsa tipo bistec casera.",
+    categoryId: "adicionales",
+    subcategoria: "Salsas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-salsa-champinones",
+    name: "Salsa Champiñones",
+    descripcion: "Porción adicional de salsa cremosa de champiñones.",
+    categoryId: "adicionales",
+    subcategoria: "Salsas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "adi-salsa-coco",
+    name: "Salsa de Coco",
+    descripcion: "Porción adicional de salsa de coco tradicional.",
+    categoryId: "adicionales",
+    subcategoria: "Salsas",
+    price: 3000,
     image: "/placeholder.svg",
     images: ["/placeholder.svg"],
     active: true,
   },
 
-  // Principios
+  // 10. Bebidas
   {
-    id: "pri-1",
-    name: "Yuca Frita",
-    descripcion:
-      "Porción de yuca frita dorada y crocante por fuera, ideal como principio o acompañamiento.",
-    categoryId: "principios",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
+    id: "beb-aromaticas",
+    name: "Aromáticas",
+    descripcion: "Infusión aromática caliente tradicional.",
+    categoryId: "bebidas",
+    price: 3000,
     image: "/placeholder.svg",
     images: ["/placeholder.svg"],
     active: true,
   },
   {
-    id: "pri-2",
-    name: "Ensalada de Brócoli",
-    descripcion:
-      "Ensalada fresca preparada con brócoli como principio o acompañamiento del día.",
-    categoryId: "principios",
-    price: 0,
-    priceDisplay: "Precio por confirmar",
+    id: "beb-chocolate",
+    name: "Chocolate",
+    descripcion: "Taza de chocolate caliente tradicional.",
+    categoryId: "bebidas",
+    price: 5000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-cafe",
+    name: "Café negro o en leche",
+    descripcion: "Café colombiano tradicional negro o en leche.",
+    categoryId: "bebidas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-jugos-agua",
+    name: "Jugos en agua",
+    descripcion: "Jugo natural de fruta preparado en agua.",
+    categoryId: "bebidas",
+    price: 5000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-jugos-leche",
+    name: "Jugos en leche",
+    descripcion: "Jugo natural de fruta preparado en leche.",
+    categoryId: "bebidas",
+    price: 8000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-limonada-natural",
+    name: "Limonada natural",
+    descripcion: "Limonada natural refrescante recién preparada.",
+    categoryId: "bebidas",
+    price: 5000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-gaseosa",
+    name: "Gaseosa",
+    descripcion: "Bebida gaseosa fría en presentación personal.",
+    categoryId: "bebidas",
+    price: 4000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-agua",
+    name: "Botella de agua",
+    descripcion: "Agua embotellada fría o al clima.",
+    categoryId: "bebidas",
+    price: 3000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-jugos-hit",
+    name: "Jugos Hit",
+    descripcion: "Jugo Hit en presentación personal.",
+    categoryId: "bebidas",
+    price: 4000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-cerveza",
+    name: "Cerveza",
+    descripcion: "Cerveza nacional bien fría.",
+    categoryId: "bebidas",
+    price: 4000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-micheladas",
+    name: "Micheladas",
+    descripcion: "Cerveza michelada con limón y sal.",
+    categoryId: "bebidas",
+    price: 8000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-borojo",
+    name: "Especial de Borojó",
+    descripcion: "Bebida especial energética de borojó preparada al instante.",
+    categoryId: "bebidas",
+    price: 10000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-aguacate",
+    name: "Especial de Aguacate",
+    descripcion: "Bebida especial cremosa de aguacate.",
+    categoryId: "bebidas",
+    price: 10000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-coctel-coco",
+    name: "Cóctel de coco",
+    descripcion: "Refrescante cóctel cremoso de coco.",
+    categoryId: "bebidas",
+    price: 10000,
+    image: "/placeholder.svg",
+    images: ["/placeholder.svg"],
+    active: true,
+  },
+  {
+    id: "beb-limonada-coco",
+    name: "Limonada de coco",
+    descripcion: "Limonada cremosa de coco preparada al momento.",
+    categoryId: "bebidas",
+    price: 10000,
     image: "/placeholder.svg",
     images: ["/placeholder.svg"],
     active: true,
@@ -812,85 +1174,22 @@ export const INITIAL_PRODUCTS: StoreProduct[] = [
 ];
 
 export const INITIAL_FEATURED_BANNER: FeaturedBannerConfig = {
-  active: true,
-  badge: "PROMO DESTACADA",
-  title: "Cumpleañeros Gratis",
-  description:
-    "El día de tu cumpleaños disfruta un descuento especial en nuestros platos especiales. Solo presenta tu documento de identidad y celebra con nosotros.",
+  active: false,
+  badge: "",
+  title: "",
+  description: "",
   image: "/img/ceviche.jpg",
-  whatsappMessage:
-    "Hola, quiero reservar la promo de Cumpleañeros Gratis y recibir más información.",
-  conditionsIntro:
-    "Revisa los términos aplicables para disfrutar tu beneficio de cumpleaños en Antorcha y Carbones.",
-  conditions: [
-    "El beneficio/descuento de cumpleaños cubre únicamente platos especiales de la carta.",
-    "No aplica para almuerzos ejecutivos, menús del día, bebidas ni adiciones.",
-    "Válido únicamente presentando el documento de identidad original el día del cumpleaños.",
-    "No es acumulable con otras promociones ni descuentos.",
-  ],
+  whatsappMessage: "",
+  conditionsIntro: "",
+  conditions: [],
 };
 
-export const INITIAL_PROMOTIONS: StorePromotion[] = [
-  {
-    id: "promo-1",
-    title: "2x1 en Bagre",
-    description:
-      "Todos los martes disfruta de nuestra parrillada especial al 2x1. Perfecta para compartir en familia.",
-    discount: "50%",
-    originalPrice: 220000,
-    promoPrice: 110000,
-    image: "/img/bagresalsa.jpg",
-    validUntil: "Solo Martes",
-    badge: "Oferta Estrella",
-    badgeColor: "primary",
-    active: true,
-  },
-  {
-    id: "promo-2",
-    title: "Almuerzo Ejecutivo",
-    description:
-      "Almuerzo ejecutivo completo de lunes a viernes con sopa, plato fuerte y jugo.",
-    discount: "25%",
-    originalPrice: 24000,
-    promoPrice: 18000,
-    image: "/img/menudia.jpg",
-    validUntil: "Lun - Vie 12pm-3pm",
-    badge: "Diario",
-    badgeColor: "accent",
-    active: true,
-  },
-  {
-    id: "promo-3",
-    title: "Noche de Mariscos",
-    description:
-      "Los jueves toda la carta de mariscos con 20% de descuento. Frescura del Pacífico en tu mesa.",
-    discount: "20%",
-    image: "/img/sierra carta.jpg",
-    validUntil: "Solo Jueves",
-    badge: "Imperdible",
-    badgeColor: "secondary",
-    active: true,
-  },
-  {
-    id: "promo-4",
-    title: "Combo Familiar",
-    description:
-      "Parrillada completa + 4 bebidas + postre para toda la familia. Ahorra más compartiendo.",
-    discount: "30%",
-    originalPrice: 280000,
-    promoPrice: 196000,
-    image: "/img/chicharon.jpg",
-    validUntil: "Fines de Semana",
-    badge: "Familiar",
-    badgeColor: "primary",
-    active: true,
-  },
-];
+export const INITIAL_PROMOTIONS: StorePromotion[] = [];
 
 export const INITIAL_SITE_SETTINGS: SiteSettings = {
   whatsappPhone: "573207850354",
   floatingWhatsappMessage:
-    "¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.",
+    "¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido a domicilio o consultar sobre el menú de hoy.",
   address: "Parque Bolívar, Calle 21 Carrera 7-15",
   cityReference: "Pasto, Nariño, Colombia",
   schedule: "Lunes a Domingo: 12:00 PM - 4:00 PM",
@@ -918,6 +1217,7 @@ export function buildWhatsAppLink(phone: string, message?: string): string {
 }
 
 export const INITIAL_STORE_STATE: StoreState = {
+  categories: INITIAL_CATEGORIES,
   products: INITIAL_PRODUCTS,
   promotions: INITIAL_PROMOTIONS,
   featuredBanner: INITIAL_FEATURED_BANNER,

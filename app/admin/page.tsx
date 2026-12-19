@@ -4,7 +4,7 @@ import AdminDashboard from "@/components/admin/admin-dashboard";
 export const metadata: Metadata = {
   title: "Panel Administrador - Antorcha y Carbones",
   description:
-    "Administración de productos, precios, imágenes y promociones de Antorcha y Carbones.",
+    "Administración de categorías, productos, precios, imágenes y configuración de Antorcha y Carbones.",
   robots: {
     index: false,
     follow: false,

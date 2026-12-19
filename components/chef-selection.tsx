@@ -26,7 +26,15 @@ import DishImageCarousel from "@/components/dish-image-carousel";
 import DishModalContent from "@/components/dish-modal-layout";
 import PreparationSelector from "@/components/preparation-selector";
 
-const DEFAULT_FEATURED_IDS = ["mar-4", "carta-1", "corr-2", "chef-4", "esp-3"];
+const DEFAULT_FEATURED_IDS = [
+  "pes-trucha",
+  "mar-4",
+  "esp-cazuela-mariscos",
+  "mar-3",
+  "pic-antorcha",
+  "esp-3",
+  "car-res",
+];
 
 export default function ChefSelection() {
   const { addToCart } = useCart();
@@ -137,6 +145,8 @@ export default function ChefSelection() {
       {
         id: selectedPrep ? `${selectedDish.id}-${selectedPrep.nombre}` : selectedDish.id,
         name: itemName,
+        dishName: selectedDish.name,
+        preparation: selectedPrep?.nombre,
         price: selectedUnitPrice,
         image: itemImage,
       },

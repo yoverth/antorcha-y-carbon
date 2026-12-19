@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Bike } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,9 +21,7 @@ import {
 } from "react-icons/fa";
 import { useCart } from "@/components/cart-provider";
 import { useStore } from "@/components/store-provider";
-import { buildWhatsAppLink } from "@/lib/store-data";
-
-const formatCOP = (value: number) => `$${value.toLocaleString("es-CO")}`;
+import { buildWhatsAppLink, formatCOP } from "@/lib/store-data";
 
 export default function CartPageContent() {
   const { settings } = useStore();
@@ -36,36 +35,41 @@ export default function CartPageContent() {
   } = useCart();
 
   const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  const [showPrivacyError, setShowPrivacyError] = useState(false);
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
+
+  const isNameValid = customerName.trim().length > 0;
+  const isPhoneValid = customerPhone.trim().length > 0;
+  const isAddressValid = customerAddress.trim().length > 0;
+  const isFormValid =
+    isNameValid && isPhoneValid && isAddressValid && privacyAccepted;
 
   const buildWhatsappMessage = () => {
     const lines = [
-      "Hola Antorcha y Carbones, quiero confirmar mi pedido:",
+      "🛵 NUEVO PEDIDO A DOMICILIO — Antorcha y Carbones",
       "",
+      "Detalle del pedido:",
       ...cartItems.map((item, index) => {
         const subtotal = item.price * item.quantity;
-        return `${index + 1}. ${item.name} x${item.quantity} - Subtotal: ${formatCOP(subtotal)}`;
+        const itemLabel = item.preparation
+          ? `${item.dishName || item.name} (${item.preparation})`
+          : item.name;
+        return `${index + 1}. ${itemLabel} x${item.quantity} — Subtotal: ${formatCOP(subtotal)}`;
       }),
       "",
-      `Total final: ${formatCOP(totalPrice)}`,
+      `Total del pedido: ${formatCOP(totalPrice)}`,
+      "",
+      "Datos de entrega a domicilio:",
+      `Nombre completo: ${customerName.trim() || "Por confirmar"}`,
+      `Teléfono / WhatsApp: ${customerPhone.trim() || "Por confirmar"}`,
+      `Dirección y barrio: ${customerAddress.trim() || "Por confirmar"}`,
     ];
 
-    const clientDetails: string[] = [];
-    if (customerName.trim()) {
-      clientDetails.push(`Nombre: ${customerName.trim()}`);
-    }
-    if (customerAddress.trim()) {
-      clientDetails.push(`Dirección o mesa: ${customerAddress.trim()}`);
-    }
     if (customerNotes.trim()) {
-      clientDetails.push(`Notas adicionales: ${customerNotes.trim()}`);
-    }
-
-    if (clientDetails.length > 0) {
-      lines.push("", "Datos para el pedido:", ...clientDetails);
+      lines.push(`Referencia / notas: ${customerNotes.trim()}`);
     }
 
     return lines.join("\n");
@@ -77,10 +81,19 @@ export default function CartPageContent() {
   );
 
   const handleCheckoutClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!privacyAccepted) {
+    if (!isFormValid) {
       event.preventDefault();
-      setShowPrivacyError(true);
-      document.getElementById("cart-privacy-consent")?.focus();
+      setShowValidationErrors(true);
+
+      if (!isNameValid) {
+        document.getElementById("customer-name")?.focus();
+      } else if (!isPhoneValid) {
+        document.getElementById("customer-phone")?.focus();
+      } else if (!isAddressValid) {
+        document.getElementById("customer-address")?.focus();
+      } else if (!privacyAccepted) {
+        document.getElementById("cart-privacy-consent")?.focus();
+      }
     }
   };
 
@@ -95,15 +108,19 @@ export default function CartPageContent() {
               className="mb-3 border-primary/50 text-primary"
             >
               <FaShoppingCart className="w-3.5 h-3.5 mr-2" aria-hidden="true" />{" "}
-              TU PEDIDO
+              PEDIDO A DOMICILIO
             </Badge>
             <h1 className="font-serif text-3xl md:text-5xl font-bold text-foreground">
               Carrito de <span className="text-primary">Pedidos</span>
             </h1>
             <p className="text-neutral-300 mt-2">
-              Revisa tus platos seleccionados y confirma tu orden directamente por
-              WhatsApp.
+              Revisa tus platos seleccionados y confirma tu domicilio directamente
+              por WhatsApp.
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs sm:text-sm font-medium text-primary">
+              <Bike className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Carta disponible para pedidos a Domicilio</span>
+            </div>
           </div>
 
           {cartItems.length > 0 && (
@@ -129,8 +146,8 @@ export default function CartPageContent() {
                   Tu carrito está vacío
                 </h2>
                 <p className="text-neutral-300 text-sm md:text-base leading-relaxed">
-                  Aún no has agregado platos a tu pedido. Explora nuestra carta
-                  y elige tus favoritos preparados al instante al carbón o del mar.
+                  Aún no has agregado platos a tu pedido a domicilio. Explora
+                  nuestra carta y elige tus favoritos preparados al instante.
                 </p>
               </div>
               <Button
@@ -235,68 +252,100 @@ export default function CartPageContent() {
                   type="button"
                   variant="outline"
                   onClick={clearCart}
-                  className="border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                  className="border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50 cursor-pointer"
                 >
                   Vaciar carrito
                 </Button>
               </div>
             </div>
 
-            {/* Order Summary & Optional Delivery Details */}
+            {/* Order Summary & Delivery Details */}
             <Card className="bg-card border-border/60">
               <CardContent className="p-6 space-y-6">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-foreground mb-1">
-                    Resumen del Pedido
+                <div className="space-y-2">
+                  <h2 className="font-serif text-2xl font-bold text-foreground">
+                    Datos para tu Domicilio
                   </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Completa estos datos opcionales para agilizar tu entrega o
-                    atención en mesa.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Completa los datos de entrega para enviar tu pedido a
+                    domicilio directamente por WhatsApp.
                   </p>
                 </div>
 
-                {/* Optional Fields */}
+                {/* Delivery Fields */}
                 <div className="space-y-4">
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <Label htmlFor="customer-name" className="text-foreground">
-                      Nombre del cliente{" "}
-                      <span className="text-xs text-muted-foreground">
-                        (opcional)
-                      </span>
+                      Nombre completo <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="customer-name"
                       type="text"
+                      required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Ej: Carlos Pérez"
+                      aria-invalid={showValidationErrors && !isNameValid}
                       className="bg-background border-border text-foreground"
                     />
+                    {showValidationErrors && !isNameValid && (
+                      <p role="alert" className="text-xs text-red-400">
+                        Ingresa tu nombre completo para la entrega.
+                      </p>
+                    )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="customer-phone" className="text-foreground">
+                      Teléfono / WhatsApp de contacto{" "}
+                      <span className="text-primary">*</span>
+                    </Label>
+                    <Input
+                      id="customer-phone"
+                      type="tel"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Ej: 315 123 4567"
+                      aria-invalid={showValidationErrors && !isPhoneValid}
+                      className="bg-background border-border text-foreground"
+                    />
+                    {showValidationErrors && !isPhoneValid && (
+                      <p role="alert" className="text-xs text-red-400">
+                        Ingresa un número de teléfono o WhatsApp de contacto.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
                     <Label
                       htmlFor="customer-address"
                       className="text-foreground"
                     >
-                      Dirección o mesa{" "}
-                      <span className="text-xs text-muted-foreground">
-                        (opcional)
-                      </span>
+                      Dirección exacta de entrega y barrio{" "}
+                      <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="customer-address"
                       type="text"
+                      required
                       value={customerAddress}
                       onChange={(e) => setCustomerAddress(e.target.value)}
-                      placeholder="Ej: Calle 21 #7-15 o Mesa 4"
+                      placeholder="Ej: Calle 21 #7-15, Barrio Parque Bolívar"
+                      aria-invalid={showValidationErrors && !isAddressValid}
                       className="bg-background border-border text-foreground"
                     />
+                    {showValidationErrors && !isAddressValid && (
+                      <p role="alert" className="text-xs text-red-400">
+                        La dirección exacta y el barrio son obligatorios para
+                        enviar el domicilio.
+                      </p>
+                    )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <Label htmlFor="customer-notes" className="text-foreground">
-                      Notas adicionales{" "}
+                      Referencia o notas del pedido{" "}
                       <span className="text-xs text-muted-foreground">
                         (opcional)
                       </span>
@@ -305,7 +354,7 @@ export default function CartPageContent() {
                       id="customer-notes"
                       value={customerNotes}
                       onChange={(e) => setCustomerNotes(e.target.value)}
-                      placeholder="Ej: término de la carne, alergias alimentarias, sin cebolla..."
+                      placeholder="Ej: sin cebolla, alergias, casa esquinera, portería..."
                       rows={3}
                       className="bg-background border-border text-foreground resize-none"
                     />
@@ -319,13 +368,11 @@ export default function CartPageContent() {
                       id="cart-privacy-consent"
                       checked={privacyAccepted}
                       onCheckedChange={(checked) => {
-                        const accepted = checked === true;
-                        setPrivacyAccepted(accepted);
-                        if (accepted) setShowPrivacyError(false);
+                        setPrivacyAccepted(checked === true);
                       }}
-                      aria-invalid={showPrivacyError && !privacyAccepted}
+                      aria-invalid={showValidationErrors && !privacyAccepted}
                       aria-describedby={
-                        showPrivacyError && !privacyAccepted
+                        showValidationErrors && !privacyAccepted
                           ? "cart-privacy-error"
                           : undefined
                       }
@@ -342,19 +389,19 @@ export default function CartPageContent() {
                       >
                         Política de Privacidad
                       </Link>{" "}
-                      y el tratamiento de mis datos para gestionar mi
-                      pedido/reserva. *
+                      y el tratamiento de mis datos para gestionar mi pedido a
+                      domicilio. *
                     </Label>
                   </div>
 
-                  {showPrivacyError && !privacyAccepted && (
+                  {showValidationErrors && !privacyAccepted && (
                     <p
                       id="cart-privacy-error"
                       role="alert"
                       className="text-xs text-red-400 pl-7"
                     >
-                      Debes marcar esta casilla para autorizar el envío de tus
-                      datos por WhatsApp.
+                      Debes aceptar la Política de Privacidad para enviar tu
+                      pedido por WhatsApp.
                     </p>
                   )}
                 </div>
@@ -382,18 +429,18 @@ export default function CartPageContent() {
                   asChild
                   size="lg"
                   className={`w-full bg-[#25D366] hover:bg-[#25D366]/90 text-white font-semibold py-6 text-base cursor-pointer ${
-                    !privacyAccepted ? "opacity-80" : ""
+                    !isFormValid ? "opacity-85" : ""
                   }`}
                 >
                   <a
                     href={whatsappLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-disabled={!privacyAccepted}
+                    aria-disabled={!isFormValid}
                     onClick={handleCheckoutClick}
                   >
                     <FaWhatsapp className="w-5 h-5 mr-2" aria-hidden="true" />
-                    Pagar y confirmar por WhatsApp
+                    Confirmar domicilio por WhatsApp
                   </a>
                 </Button>
               </CardContent>

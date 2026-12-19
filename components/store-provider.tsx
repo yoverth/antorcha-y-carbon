@@ -8,38 +8,45 @@ import {
   useState,
 } from "react";
 import {
-  INITIAL_FEATURED_BANNER,
   INITIAL_SITE_SETTINGS,
   INITIAL_STORE_STATE,
+  deriveCategoryShortName,
   sanitizeWhatsappPhone,
+  toCategorySlug,
   type FeaturedBannerConfig,
   type SiteSettings,
+  type StoreCategoryMeta,
   type StoreProduct,
   type StorePromotion,
   type StoreState,
 } from "@/lib/store-data";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import {
+  deleteCategoryInSupabase,
   deleteProductInSupabase,
   deletePromotionInSupabase,
   fetchStoreFromSupabase,
   importInitialCatalogToSupabase,
+  saveCategoryInSupabase,
   saveFeaturedBannerInSupabase,
   saveProductInSupabase,
   savePromotionInSupabase,
   saveSettingsInSupabase,
+  updateCategoryActiveInSupabase,
   updateProductActiveInSupabase,
   updatePromotionActiveInSupabase,
 } from "@/lib/supabase-store";
 import { toast } from "@/hooks/use-toast";
 
 interface RemoteCounts {
+  categorias: number;
   productos: number;
   promociones: number;
   hasConfiguracion: boolean;
 }
 
 interface StoreContextValue {
+  categories: StoreCategoryMeta[];
   products: StoreProduct[];
   promotions: StorePromotion[];
   featuredBanner: FeaturedBannerConfig;
@@ -47,8 +54,21 @@ interface StoreContextValue {
   hydrated: boolean;
   isLoading: boolean;
   supabaseError: string | null;
+  categoriesTableAvailable: boolean;
   remoteCounts: RemoteCounts;
   refreshStore: () => Promise<void>;
+  addCategory: (
+    category: Omit<StoreCategoryMeta, "id" | "slug"> & {
+      id?: string;
+      slug?: string;
+    },
+  ) => Promise<boolean>;
+  updateCategory: (
+    id: string,
+    updates: Partial<StoreCategoryMeta>,
+  ) => Promise<boolean>;
+  deleteCategory: (id: string) => Promise<boolean>;
+  toggleCategoryActive: (id: string) => Promise<boolean>;
   addProduct: (product: Omit<StoreProduct, "id">) => Promise<boolean>;
   updateProduct: (
     id: string,
@@ -73,6 +93,25 @@ interface StoreContextValue {
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
+
+function buildUniqueCategorySlug(
+  name: string,
+  existingSlugs: Set<string>,
+  preferredSlug?: string,
+): string {
+  const base =
+    toCategorySlug(preferredSlug || name) || "categoria";
+  if (!existingSlugs.has(base)) return base;
+  let suffix = 2;
+  while (existingSlugs.has(`${base}-${suffix}`)) {
+    suffix += 1;
+  }
+  return `${base}-${suffix}`;
+}
+
+function sortCategories(list: StoreCategoryMeta[]): StoreCategoryMeta[] {
+  return [...list].sort((a, b) => a.sortOrder - b.sortOrder);
+}
 
 function normalizeProduct(raw: StoreProduct): StoreProduct {
   const images =
@@ -106,7 +145,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
+  const [categoriesTableAvailable, setCategoriesTableAvailable] =
+    useState(true);
   const [remoteCounts, setRemoteCounts] = useState<RemoteCounts>({
+    categorias: INITIAL_STORE_STATE.categories.length,
     productos: INITIAL_STORE_STATE.products.length,
     promociones: INITIAL_STORE_STATE.promotions.length,
     hasConfiguracion: true,
@@ -120,10 +162,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const { state: fetchedState, remoteCounts: counts } =
-        await fetchStoreFromSupabase();
+      const {
+        state: fetchedState,
+        remoteCounts: counts,
+        categoriesTableAvailable: hasCatTable,
+      } = await fetchStoreFromSupabase();
       setState(fetchedState);
       setRemoteCounts(counts);
+      setCategoriesTableAvailable(hasCatTable);
       setSupabaseError(null);
     } catch (error) {
       const message =
@@ -148,14 +194,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .channel("antorcha-store-realtime")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "productos" },
+        { event: "*", schema: "public", table: "categorias" },
         () => {
           void refreshStore();
         },
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "promociones" },
+        { event: "*", schema: "public", table: "productos" },
         () => {
           void refreshStore();
         },
@@ -173,6 +219,142 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void supabase.removeChannel(channel);
     };
   }, [refreshStore]);
+
+  const addCategory = async (
+    categoryInput: Omit<StoreCategoryMeta, "id" | "slug"> & {
+      id?: string;
+      slug?: string;
+    },
+  ): Promise<boolean> => {
+    const cleanName = categoryInput.name.trim();
+    const existingSlugs = new Set(
+      (remoteCounts.categorias === 0 ? [] : state.categories).map(
+        (cat) => cat.slug,
+      ),
+    );
+    const slug = buildUniqueCategorySlug(
+      cleanName,
+      existingSlugs,
+      categoryInput.slug,
+    );
+    const newCategory: StoreCategoryMeta = {
+      id: categoryInput.id?.trim() || crypto.randomUUID(),
+      slug,
+      name: cleanName,
+      shortName:
+        categoryInput.shortName?.trim() || deriveCategoryShortName(cleanName),
+      icon: categoryInput.icon?.trim() || "utensils",
+      sortOrder:
+        typeof categoryInput.sortOrder === "number"
+          ? categoryInput.sortOrder
+          : state.categories.length + 1,
+      active: categoryInput.active !== false,
+    };
+
+    try {
+      await saveCategoryInSupabase(newCategory);
+      setState((prev) => ({
+        ...prev,
+        categories: sortCategories([
+          ...(remoteCounts.categorias === 0 ? [] : prev.categories),
+          newCategory,
+        ]),
+      }));
+      setRemoteCounts((prev) => ({
+        ...prev,
+        categorias: prev.categorias + 1,
+      }));
+      setCategoriesTableAvailable(true);
+      return true;
+    } catch (error) {
+      showErrorToast("Error al guardar categoría", error);
+      return false;
+    }
+  };
+
+  const updateCategory = async (
+    id: string,
+    updates: Partial<StoreCategoryMeta>,
+  ): Promise<boolean> => {
+    const existing = state.categories.find((cat) => cat.id === id);
+    if (!existing) return false;
+
+    const cleanName = updates.name?.trim() || existing.name;
+    const updatedCategory: StoreCategoryMeta = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      slug: updates.slug?.trim() || existing.slug,
+      name: cleanName,
+      shortName:
+        updates.shortName !== undefined
+          ? updates.shortName.trim() || deriveCategoryShortName(cleanName)
+          : existing.shortName || deriveCategoryShortName(cleanName),
+      icon:
+        updates.icon !== undefined
+          ? updates.icon.trim() || existing.icon
+          : existing.icon,
+      sortOrder:
+        typeof updates.sortOrder === "number"
+          ? updates.sortOrder
+          : existing.sortOrder,
+      active:
+        typeof updates.active === "boolean" ? updates.active : existing.active,
+    };
+
+    try {
+      await saveCategoryInSupabase(updatedCategory);
+      setState((prev) => ({
+        ...prev,
+        categories: sortCategories(
+          prev.categories.map((cat) => (cat.id === id ? updatedCategory : cat)),
+        ),
+      }));
+      setCategoriesTableAvailable(true);
+      return true;
+    } catch (error) {
+      showErrorToast("Error al actualizar categoría", error);
+      return false;
+    }
+  };
+
+  const deleteCategory = async (id: string): Promise<boolean> => {
+    try {
+      await deleteCategoryInSupabase(id);
+      setState((prev) => ({
+        ...prev,
+        categories: prev.categories.filter((cat) => cat.id !== id),
+      }));
+      setRemoteCounts((prev) => ({
+        ...prev,
+        categorias: Math.max(0, prev.categorias - 1),
+      }));
+      return true;
+    } catch (error) {
+      showErrorToast("Error al eliminar categoría", error);
+      return false;
+    }
+  };
+
+  const toggleCategoryActive = async (id: string): Promise<boolean> => {
+    const current = state.categories.find((cat) => cat.id === id);
+    if (!current) return false;
+    const nextActive = !current.active;
+
+    try {
+      await updateCategoryActiveInSupabase(id, nextActive);
+      setState((prev) => ({
+        ...prev,
+        categories: prev.categories.map((cat) =>
+          cat.id === id ? { ...cat, active: nextActive } : cat,
+        ),
+      }));
+      return true;
+    } catch (error) {
+      showErrorToast("Error al cambiar estado de categoría", error);
+      return false;
+    }
+  };
 
   const addProduct = async (
     productInput: Omit<StoreProduct, "id">,
@@ -424,9 +606,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const importCatalogToSupabase = async (): Promise<boolean> => {
     try {
       await importInitialCatalogToSupabase({
+        seedCategories: remoteCounts.categorias === 0,
         seedProducts: remoteCounts.productos === 0,
-        seedPromotions: remoteCounts.promociones === 0,
+        seedPromotions: false,
         seedConfig: !remoteCounts.hasConfiguracion,
+        replaceExisting: false,
       });
       await refreshStore();
       return true;
@@ -439,11 +623,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const resetStoreToDefaults = async (): Promise<boolean> => {
     try {
       await importInitialCatalogToSupabase({
+        seedCategories: true,
         seedProducts: true,
-        seedPromotions: true,
+        seedPromotions: false,
         seedConfig: true,
+        replaceExisting: true,
       });
-      await saveFeaturedBannerInSupabase(INITIAL_FEATURED_BANNER);
       await refreshStore();
       return true;
     } catch (error) {
@@ -455,6 +640,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <StoreContext.Provider
       value={{
+        categories: state.categories,
         products: state.products,
         promotions: state.promotions,
         featuredBanner: state.featuredBanner,
@@ -462,8 +648,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         hydrated,
         isLoading,
         supabaseError,
+        categoriesTableAvailable,
         remoteCounts,
         refreshStore,
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        toggleCategoryActive,
         addProduct,
         updateProduct,
         deleteProduct,

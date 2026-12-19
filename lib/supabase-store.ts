@@ -1,14 +1,19 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
+  INITIAL_CATEGORIES,
   INITIAL_FEATURED_BANNER,
   INITIAL_PRODUCTS,
   INITIAL_PROMOTIONS,
   INITIAL_SITE_SETTINGS,
+  deriveCategoryShortName,
+  getCategoryMeta,
   sanitizeWhatsappPhone,
+  toCategorySlug,
   type FeaturedBannerConfig,
   type PreparacionOption,
   type ProductTag,
   type SiteSettings,
+  type StoreCategoryMeta,
   type StoreProduct,
   type StorePromotion,
   type StoreState,
@@ -20,10 +25,24 @@ export const FEATURED_BANNER_ROW_ID = "banner-destacado";
 export interface FetchedSupabaseStore {
   state: StoreState;
   remoteCounts: {
+    categorias: number;
     productos: number;
     promociones: number;
     hasConfiguracion: boolean;
   };
+  categoriesTableAvailable: boolean;
+}
+
+interface CategoriaRow {
+  id: string;
+  slug?: string | null;
+  nombre?: string | null;
+  name?: string | null;
+  short_name?: string | null;
+  icono?: string | null;
+  sort_order: number | null;
+  activa?: boolean | null;
+  active?: boolean | null;
 }
 
 interface ProductoRow {
@@ -78,6 +97,22 @@ interface ConfiguracionRow {
   correo_legal?: string | null;
 }
 
+function isMissingTableError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  const code = error.code || "";
+  const msg = (error.message || "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("does not exist") ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache")
+  );
+}
+
 function parseJsonArray<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value as T[];
   if (typeof value === "string") {
@@ -91,6 +126,39 @@ function parseJsonArray<T>(value: unknown): T[] {
   return [];
 }
 
+function mapRowToCategory(row: CategoriaRow, index: number): StoreCategoryMeta {
+  const cleanName = row.nombre?.trim() || row.name?.trim() || "Categoría";
+  const cleanSlug = row.slug?.trim() || toCategorySlug(cleanName) || row.id;
+  const active =
+    typeof row.activa === "boolean"
+      ? row.activa
+      : typeof row.active === "boolean"
+        ? row.active
+        : true;
+  return {
+    id: row.id,
+    slug: cleanSlug,
+    name: cleanName,
+    shortName: row.short_name?.trim() || deriveCategoryShortName(cleanName),
+    icon: row.icono?.trim() || undefined,
+    sortOrder: typeof row.sort_order === "number" ? row.sort_order : index + 1,
+    active,
+  };
+}
+
+function mapCategoryToRow(category: StoreCategoryMeta) {
+  const cleanName = category.name.trim();
+  const cleanSlug = category.slug?.trim() || toCategorySlug(cleanName) || category.id;
+  return {
+    id: category.id,
+    nombre: cleanName,
+    slug: cleanSlug,
+    icono: category.icon?.trim() || "utensils",
+    sort_order: typeof category.sortOrder === "number" ? category.sortOrder : 0,
+    activa: category.active !== false,
+  };
+}
+
 function mapRowToProduct(row: ProductoRow): StoreProduct {
   const rawImages = parseJsonArray<string>(row.images).filter(
     (src) => typeof src === "string" && src.trim().length > 0,
@@ -99,7 +167,8 @@ function mapRowToProduct(row: ProductoRow): StoreProduct {
   const images = rawImages.length > 0 ? rawImages : [primaryImage];
 
   const rawPreps = parseJsonArray<PreparacionOption>(row.preparaciones).filter(
-    (prep) => prep && typeof prep.nombre === "string" && prep.nombre.trim().length > 0,
+    (prep) =>
+      prep && typeof prep.nombre === "string" && prep.nombre.trim().length > 0,
   );
 
   return {
@@ -334,20 +403,28 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
   if (!isSupabaseConfigured) {
     return {
       state: {
+        categories: INITIAL_CATEGORIES,
         products: INITIAL_PRODUCTS,
         promotions: INITIAL_PROMOTIONS,
         featuredBanner: INITIAL_FEATURED_BANNER,
         settings: INITIAL_SITE_SETTINGS,
       },
       remoteCounts: {
+        categorias: INITIAL_CATEGORIES.length,
         productos: INITIAL_PRODUCTS.length,
         promociones: INITIAL_PROMOTIONS.length,
         hasConfiguracion: true,
       },
+      categoriesTableAvailable: true,
     };
   }
 
-  const [prodRes, promoRes, configRes] = await Promise.all([
+  const [catRes, prodRes, promoRes, configRes] = await Promise.all([
+    supabase
+      .from("categorias")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
     supabase
       .from("productos")
       .select("*")
@@ -361,18 +438,32 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
     supabase.from("configuracion").select("*").eq("id", 1).maybeSingle(),
   ]);
 
+  let categoriesTableAvailable = true;
+  if (catRes.error) {
+    if (isMissingTableError(catRes.error)) {
+      categoriesTableAvailable = false;
+    } else {
+      throw new Error(`Error al cargar categorías: ${catRes.error.message}`);
+    }
+  }
+
   if (prodRes.error) {
     throw new Error(`Error al cargar productos: ${prodRes.error.message}`);
   }
-  if (promoRes.error) {
+  if (promoRes.error && !isMissingTableError(promoRes.error)) {
     throw new Error(`Error al cargar promociones: ${promoRes.error.message}`);
   }
   if (configRes.error) {
     throw new Error(`Error al cargar configuración: ${configRes.error.message}`);
   }
 
+  const categoriaRows = categoriesTableAvailable
+    ? ((catRes.data || []) as CategoriaRow[])
+    : [];
   const productoRows = (prodRes.data || []) as ProductoRow[];
-  const promocionRows = (promoRes.data || []) as PromocionRow[];
+  const promocionRows = promoRes.error
+    ? []
+    : ((promoRes.data || []) as PromocionRow[]);
   const configRow = (configRes.data || null) as ConfiguracionRow | null;
 
   const bannerRow =
@@ -383,8 +474,16 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
     (row) => row.is_banner !== true && row.id !== FEATURED_BANNER_ROW_ID,
   );
 
+  const categories =
+    categoriaRows.length > 0
+      ? categoriaRows
+          .map(mapRowToCategory)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+      : INITIAL_CATEGORIES;
+
   return {
     state: {
+      categories,
       products: productoRows.map(mapRowToProduct),
       promotions: promoCardRows.map(mapRowToPromotion),
       featuredBanner: bannerRow
@@ -393,11 +492,50 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
       settings: mapRowToSettings(configRow),
     },
     remoteCounts: {
+      categorias: categoriaRows.length,
       productos: productoRows.length,
       promociones: promocionRows.length,
       hasConfiguracion: Boolean(configRow),
     },
+    categoriesTableAvailable,
   };
+}
+
+export async function saveCategoryInSupabase(
+  category: StoreCategoryMeta,
+): Promise<void> {
+  await requireAuthenticatedAdmin();
+  const { error } = await supabase
+    .from("categorias")
+    .upsert(mapCategoryToRow(category), { onConflict: "id" });
+
+  if (error) {
+    throw new Error(`No se pudo guardar la categoría: ${error.message}`);
+  }
+}
+
+export async function updateCategoryActiveInSupabase(
+  id: string,
+  active: boolean,
+): Promise<void> {
+  await requireAuthenticatedAdmin();
+  const { error } = await supabase
+    .from("categorias")
+    .update({ activa: active })
+    .eq("id", id);
+
+  if (error) {
+    throw new Error(`No se pudo cambiar el estado: ${error.message}`);
+  }
+}
+
+export async function deleteCategoryInSupabase(id: string): Promise<void> {
+  await requireAuthenticatedAdmin();
+  const { error } = await supabase.from("categorias").delete().eq("id", id);
+
+  if (error) {
+    throw new Error(`No se pudo eliminar la categoría: ${error.message}`);
+  }
 }
 
 export async function saveProductInSupabase(
@@ -503,25 +641,98 @@ export async function saveSettingsInSupabase(
 }
 
 /**
- * Seeds initial products, promotions, featured banner, and configuration into Supabase.
+ * Seeds initial categories, products, and configuration into Supabase.
+ * When `replaceExisting` is true, removes obsolete categories/products before upserting.
  */
 export async function importInitialCatalogToSupabase(options?: {
+  seedCategories?: boolean;
   seedProducts?: boolean;
   seedPromotions?: boolean;
   seedConfig?: boolean;
+  replaceExisting?: boolean;
 }): Promise<void> {
   await requireAuthenticatedAdmin();
 
   const {
+    seedCategories = true,
     seedProducts = true,
-    seedPromotions = true,
+    seedPromotions = false,
     seedConfig = true,
+    replaceExisting = false,
   } = options || {};
 
-  if (seedProducts) {
-    const productRows = INITIAL_PRODUCTS.map((product, index) =>
-      mapProductToRow(product, index),
+  let resolvedCategories: StoreCategoryMeta[] = [];
+
+  if (seedCategories) {
+    if (replaceExisting) {
+      const { error: delCatErr } = await supabase
+        .from("categorias")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000");
+      if (delCatErr && !isMissingTableError(delCatErr)) {
+        throw new Error(
+          `Error al limpiar categorías anteriores: ${delCatErr.message}`,
+        );
+      }
+    }
+
+    const categoryRows = INITIAL_CATEGORIES.map((cat) =>
+      mapCategoryToRow({
+        ...cat,
+        id: crypto.randomUUID(),
+      }),
     );
+    const { error } = await supabase
+      .from("categorias")
+      .upsert(categoryRows, { onConflict: "id" });
+    if (error) {
+      throw new Error(`Error al importar categorías: ${error.message}`);
+    }
+    resolvedCategories = categoryRows.map((row, idx) =>
+      mapRowToCategory(row, idx),
+    );
+  }
+
+  if (seedProducts) {
+    if (resolvedCategories.length === 0) {
+      const { data: existingCatRows } = await supabase
+        .from("categorias")
+        .select("*")
+        .order("sort_order", { ascending: true });
+      if (Array.isArray(existingCatRows) && existingCatRows.length > 0) {
+        resolvedCategories = (existingCatRows as CategoriaRow[]).map(
+          mapRowToCategory,
+        );
+      } else {
+        resolvedCategories = INITIAL_CATEGORIES;
+      }
+    }
+
+    if (replaceExisting) {
+      const { error: delProdErr } = await supabase
+        .from("productos")
+        .delete()
+        .neq("id", "__never_match__");
+      if (delProdErr) {
+        throw new Error(
+          `Error al limpiar productos anteriores: ${delProdErr.message}`,
+        );
+      }
+    }
+
+    const productRows = INITIAL_PRODUCTS.map((product, index) => {
+      const matchedCategory = getCategoryMeta(
+        product.categoryId,
+        resolvedCategories,
+      );
+      return mapProductToRow(
+        {
+          ...product,
+          categoryId: matchedCategory?.slug || product.categoryId,
+        },
+        index,
+      );
+    });
     const { error } = await supabase
       .from("productos")
       .upsert(productRows, { onConflict: "id" });
@@ -530,17 +741,14 @@ export async function importInitialCatalogToSupabase(options?: {
     }
   }
 
-  if (seedPromotions) {
-    const promoRows = [
-      mapBannerToRow(INITIAL_FEATURED_BANNER),
-      ...INITIAL_PROMOTIONS.map((promo, index) =>
-        mapPromotionToRow(promo, index),
-      ),
-    ];
+  if (seedPromotions && INITIAL_PROMOTIONS.length > 0) {
+    const promoRows = INITIAL_PROMOTIONS.map((promo, index) =>
+      mapPromotionToRow(promo, index),
+    );
     const { error } = await supabase
       .from("promociones")
       .upsert(promoRows, { onConflict: "id" });
-    if (error) {
+    if (error && !isMissingTableError(error)) {
       throw new Error(`Error al importar promociones: ${error.message}`);
     }
   }

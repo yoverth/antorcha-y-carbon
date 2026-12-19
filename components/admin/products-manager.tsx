@@ -47,8 +47,9 @@ import {
 import { useStore } from "@/components/store-provider";
 import {
   PRODUCT_TAGS,
-  STORE_CATEGORIES,
+  doesProductBelongToCategory,
   formatCOP,
+  getCategoryMeta,
   getProductGallery,
   type PreparacionOption,
   type ProductTag,
@@ -76,11 +77,11 @@ interface ProductFormState {
   featured: boolean;
 }
 
-function createEmptyProductForm(): ProductFormState {
+function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
   return {
     name: "",
     descripcion: "",
-    categoryId: STORE_CATEGORIES[0].id,
+    categoryId: defaultCategoryId,
     subcategoria: "",
     tag: "",
     price: "",
@@ -121,6 +122,7 @@ function productToFormState(product: StoreProduct): ProductFormState {
 
 export default function ProductsManager() {
   const {
+    categories,
     products,
     addProduct,
     updateProduct,
@@ -128,14 +130,26 @@ export default function ProductsManager() {
     toggleProductActive,
   } = useStore();
 
+  const sortedCategories = useMemo(
+    () => [...categories].sort((a, b) => a.sortOrder - b.sortOrder),
+    [categories],
+  );
+
+  const activeCategories = useMemo(
+    () => sortedCategories.filter((cat) => cat.active !== false),
+    [sortedCategories],
+  );
+
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<StoreProduct | null>(
     null,
   );
-  const [formState, setFormState] = useState<ProductFormState>(
-    createEmptyProductForm,
+  const [formState, setFormState] = useState<ProductFormState>(() =>
+    createEmptyProductForm(
+      activeCategories[0]?.slug || sortedCategories[0]?.slug || "",
+    ),
   );
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isUploadingImages, setIsUploadingImages] = useState(false);
@@ -148,16 +162,50 @@ export default function ProductsManager() {
 
   const categoryNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const cat of STORE_CATEGORIES) {
+    for (const cat of sortedCategories) {
+      map.set(cat.slug, cat.name);
       map.set(cat.id, cat.name);
     }
     return map;
-  }, []);
+  }, [sortedCategories]);
+
+  const selectableCategories = useMemo(() => {
+    const list = [...activeCategories];
+    if (
+      formState.categoryId &&
+      !list.some((cat) => cat.slug === formState.categoryId)
+    ) {
+      const existing = sortedCategories.find(
+        (cat) =>
+          cat.slug === formState.categoryId || cat.id === formState.categoryId,
+      );
+      list.push(
+        existing || {
+          id: formState.categoryId,
+          slug: formState.categoryId,
+          name: formState.categoryId,
+          shortName: formState.categoryId,
+          sortOrder: 999,
+          active: false,
+        },
+      );
+    }
+    return list;
+  }, [activeCategories, sortedCategories, formState.categoryId]);
 
   const filteredProducts = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
+    const filterCat =
+      categoryFilter === "all"
+        ? undefined
+        : sortedCategories.find((cat) => cat.slug === categoryFilter);
+
     return products.filter((item) => {
-      if (categoryFilter !== "all" && item.categoryId !== categoryFilter) {
+      if (filterCat) {
+        if (!doesProductBelongToCategory(item.categoryId, filterCat, sortedCategories)) {
+          return false;
+        }
+      } else if (categoryFilter !== "all" && item.categoryId !== categoryFilter) {
         return false;
       }
       if (!query) return true;
@@ -167,18 +215,30 @@ export default function ProductsManager() {
         (item.subcategoria || "").toLowerCase().includes(query)
       );
     });
-  }, [products, searchTerm, categoryFilter]);
+  }, [products, searchTerm, categoryFilter, sortedCategories]);
 
   const openCreateModal = () => {
     setEditingProduct(null);
-    setFormState(createEmptyProductForm());
+    setFormState(
+      createEmptyProductForm(
+        activeCategories[0]?.slug || sortedCategories[0]?.slug || "",
+      ),
+    );
     setNewImageUrl("");
     setIsFormOpen(true);
   };
 
   const openEditModal = (product: StoreProduct) => {
+    const resolvedCategory = getCategoryMeta(
+      product.categoryId,
+      sortedCategories,
+    );
+    const nextState = productToFormState(product);
+    if (resolvedCategory) {
+      nextState.categoryId = resolvedCategory.slug;
+    }
     setEditingProduct(product);
-    setFormState(productToFormState(product));
+    setFormState(nextState);
     setNewImageUrl("");
     setIsFormOpen(true);
   };
@@ -390,9 +450,10 @@ export default function ProductsManager() {
                 </SelectTrigger>
                 <SelectContent className="bg-card border-border text-foreground">
                   <SelectItem value="all">Todas las categorías</SelectItem>
-                  {STORE_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat.id} value={cat.id}>
+                  {sortedCategories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.slug}>
                       {cat.name}
+                      {cat.active === false ? " (Inactiva)" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -480,7 +541,9 @@ export default function ProductsManager() {
 
                     <td className="py-3 px-4">
                       <span className="text-foreground">
-                        {categoryNameMap.get(item.categoryId) || item.categoryId}
+                        {getCategoryMeta(item.categoryId, sortedCategories)?.name ||
+                          categoryNameMap.get(item.categoryId) ||
+                          item.categoryId}
                       </span>
                       {item.subcategoria && (
                         <p className="text-xs text-muted-foreground">
@@ -594,7 +657,9 @@ export default function ProductsManager() {
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {categoryNameMap.get(item.categoryId) || item.categoryId}
+                      {getCategoryMeta(item.categoryId, sortedCategories)?.name ||
+                        categoryNameMap.get(item.categoryId) ||
+                        item.categoryId}
                       {item.preparaciones?.length
                         ? ` · ${item.preparaciones.length} variantes`
                         : ""}
@@ -711,9 +776,10 @@ export default function ProductsManager() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-card border-border text-foreground">
-                    {STORE_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
+                    {selectableCategories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.slug}>
                         {cat.name}
+                        {cat.active === false ? " (Inactiva)" : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>

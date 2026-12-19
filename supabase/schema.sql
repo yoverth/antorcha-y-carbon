@@ -3,7 +3,38 @@
 -- Ejecuta este script en el SQL Editor de tu proyecto Supabase.
 -- =============================================================================
 
--- 1. Tabla de Productos (public.productos)
+-- 1. Tabla de Categorías (public.categorias)
+create table if not exists public.categorias (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  slug text unique,
+  icono text not null default 'utensils',
+  sort_order integer not null default 0,
+  activa boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.categorias add column if not exists slug text;
+
+-- Categorías iniciales por defecto (solo si la tabla está vacía)
+insert into public.categorias (nombre, slug, icono, sort_order, activa)
+select seed.nombre, seed.slug, seed.icono, seed.sort_order, seed.activa
+from (
+  values
+    ('Especialidades', 'especialidades', 'star', 1, true),
+    ('Pescados', 'pescados', 'fish', 2, true),
+    ('Camarones al Gusto', 'camarones-al-gusto', 'shell', 3, true),
+    ('Arroces', 'arroces', 'flame', 4, true),
+    ('Carnes', 'carnes', 'beef', 5, true),
+    ('Chuletas', 'chuletas', 'utensils', 6, true),
+    ('Picadas', 'picadas', 'layers', 7, true),
+    ('Almuerzos', 'almuerzos', 'sun', 8, true),
+    ('Adicionales y Salsas', 'adicionales-y-salsas', 'plus-circle', 9, true),
+    ('Bebidas', 'bebidas', 'cup-soda', 10, true)
+) as seed(nombre, slug, icono, sort_order, activa)
+where not exists (select 1 from public.categorias);
+
+-- 2. Tabla de Productos (public.productos)
 create table if not exists public.productos (
   id text primary key,
   name text not null,
@@ -23,7 +54,7 @@ create table if not exists public.productos (
   updated_at timestamptz not null default now()
 );
 
--- 2. Tabla de Promociones y Banner Destacado (public.promociones)
+-- 3. Tabla de Promociones (legado opcional para compatibilidad)
 create table if not exists public.promociones (
   id text primary key,
   is_banner boolean not null default false,
@@ -44,11 +75,11 @@ create table if not exists public.promociones (
   updated_at timestamptz not null default now()
 );
 
--- 3. Tabla de Configuración Global (public.configuracion, fila única id = 1)
+-- 4. Tabla de Configuración Global (public.configuracion, fila única id = 1)
 create table if not exists public.configuracion (
   id integer primary key default 1 check (id = 1),
   whatsapp_phone text not null default '573207850354',
-  floating_whatsapp_message text not null default '¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido o consultar sobre el menú de hoy.',
+  floating_whatsapp_message text not null default '¡Hola, Antorcha y Carbones! 👋 Vengo desde su página web y me gustaría hacer un pedido a domicilio o consultar sobre el menú de hoy.',
   address text not null default 'Parque Bolívar, Calle 21 Carrera 7-15',
   city_reference text not null default 'Pasto, Nariño, Colombia',
   schedule text not null default 'Lunes a Domingo: 12:00 PM - 4:00 PM',
@@ -73,10 +104,23 @@ insert into public.configuracion (id)
 values (1)
 on conflict (id) do nothing;
 
--- 4. Seguridad RLS (Lectura pública, escritura solo administrador autenticado)
+-- 5. Seguridad RLS (Lectura pública, escritura solo administrador autenticado)
+alter table public.categorias enable row level security;
 alter table public.productos enable row level security;
 alter table public.promociones enable row level security;
 alter table public.configuracion enable row level security;
+
+drop policy if exists "Lectura publica de categorias" on public.categorias;
+create policy "Lectura publica de categorias"
+  on public.categorias for select
+  using (true);
+
+drop policy if exists "Escritura admin de categorias" on public.categorias;
+create policy "Escritura admin de categorias"
+  on public.categorias for all
+  to authenticated
+  using (true)
+  with check (true);
 
 drop policy if exists "Lectura publica de productos" on public.productos;
 create policy "Lectura publica de productos"
@@ -114,7 +158,7 @@ create policy "Escritura admin de configuracion"
   using (true)
   with check (true);
 
--- 5. Bucket público de Storage: imagenes-menu
+-- 6. Bucket público de Storage: imagenes-menu
 insert into storage.buckets (id, name, public)
 values ('imagenes-menu', 'imagenes-menu', true)
 on conflict (id) do update set public = true;
@@ -143,7 +187,13 @@ create policy "Eliminacion admin en imagenes-menu"
   to authenticated
   using (bucket_id = 'imagenes-menu');
 
--- 6. Habilitar Realtime en las 3 tablas (opcional para sincronización instantánea)
+-- 7. Habilitar Realtime en las tablas
+do $$
+begin
+  alter publication supabase_realtime add table public.categorias;
+exception when duplicate_object then null;
+end $$;
+
 do $$
 begin
   alter publication supabase_realtime add table public.productos;

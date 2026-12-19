@@ -30,7 +30,7 @@ export function PrivacidadContent() {
       bullets: [
         "Nombre completo o nombre de contacto para identificar el pedido o reserva.",
         "Número telefónico o cuenta de WhatsApp desde la cual nos escribes voluntariamente.",
-        "Dirección de entrega o número de mesa cuando solicitas domicilio o servicio en el local.",
+        "Dirección exacta de entrega y barrio cuando solicitas tu pedido a domicilio.",
         "Observaciones culinarias opcionales (término de cocción, indicaciones o alergias alimentarias).",
       ],
     },
@@ -46,7 +46,7 @@ export function PrivacidadContent() {
         "Para operar este sitio web y brindarte una atención ágil, interactuamos de forma transparente con los siguientes proveedores tecnológicos:",
       ],
       bullets: [
-        "Supabase: infraestructura en la nube utilizada para almacenar y mostrar en tiempo real el catálogo de platos, promociones, configuración del restaurante y la autenticación del panel administrativo.",
+        "Supabase: infraestructura en la nube utilizada para almacenar y mostrar en tiempo real el catálogo de platos, categorías, configuración del restaurante y la autenticación del panel administrativo.",
         "WhatsApp / Meta: plataforma externa de mensajería a la que eres redirigido únicamente cuando decides enviar tu pedido, reserva o consulta.",
         "Google Maps: servicio de mapas utilizado en la sección de ubicación para mostrar nuestra dirección exacta y facilitar rutas de llegada.",
       ],
@@ -79,22 +79,22 @@ export function TerminosContent() {
     {
       title: "1. Uso del Sitio Web",
       paragraphs: [
-        `El sitio web de ${info.businessName}${nitClause}, ubicado en ${info.address}, ${info.city}, tiene carácter informativo y facilita la consulta de nuestra carta, promociones y la preparación de solicitudes de pedido o reserva para confirmarlas directamente por WhatsApp (+${info.whatsappDigits}).`,
+        `El sitio web de ${info.businessName}${nitClause}, ubicado en ${info.address}, ${info.city}, tiene carácter informativo y facilita la consulta de nuestra carta disponible para pedidos a domicilio directamente por WhatsApp (+${info.whatsappDigits}).`,
         "Al navegar por esta página o enviar un pedido, aceptas hacer un uso lícito, respetuoso y veraz de los canales habilitados.",
       ],
     },
     {
       title: "2. Precios en Pesos Colombianos (COP) y Disponibilidad",
       paragraphs: [
-        "Todos los precios publicados en nuestra carta y promociones están expresados en pesos colombianos (COP) y se encuentran sujetos a cambios sin previo aviso según variaciones de insumos o temporada.",
-        "Asimismo, la disponibilidad de platos a la parrilla, pescados, mariscos, almuerzos ejecutivos y menús del día está sujeta al inventario diario en cocina al momento de confirmar tu pedido por WhatsApp.",
+        "Todos los precios publicados en nuestra carta están expresados en pesos colombianos (COP) y se encuentran sujetos a cambios sin previo aviso según variaciones de insumos o temporada.",
+        "Asimismo, la disponibilidad de pescados, mariscos, carnes, arroces y almuerzos del día está sujeta al inventario diario en cocina al momento de confirmar tu pedido por WhatsApp.",
       ],
     },
     {
-      title: "3. Promociones y Beneficios Especiales",
+      title: "3. Pedidos a Domicilio y Cobertura",
       paragraphs: [
-        "Las promociones vigentes (incluido el beneficio para cumpleañeros y ofertas por días de la semana) están sujetas a los horarios, vigencia, productos participantes y requisitos indicados en cada tarjeta o modal de condiciones.",
-        "Salvo que se indique expresamente lo contrario, las promociones no son acumulables entre sí ni aplican sobre menús del día, bebidas o adiciones.",
+        "Nuestra carta está habilitada para pedidos a domicilio en Pasto, Nariño. Al confirmar tu orden por WhatsApp, nuestro equipo validará la cobertura de entrega, el tiempo estimado y el costo del domicilio si aplica.",
+        "Algunos platos especiales de almuerzo (como Frijolada, Chicharrón y Bandeja Paisa) aplican únicamente los viernes o según disponibilidad indicada en cada plato.",
       ],
     },
     {
@@ -117,7 +117,7 @@ export function TerminosContent() {
       badgeText="CONDICIONES DEL SERVICIO"
       title="Términos y"
       highlightedWord="Condiciones"
-      subtitle="Reglas claras sobre la consulta de nuestra carta, precios en COP, disponibilidad diaria, vigencia de promociones y precauciones sobre alérgenos."
+      subtitle="Reglas claras sobre la consulta de nuestra carta, precios en COP, disponibilidad diaria, pedidos a domicilio y precauciones sobre alérgenos."
       sections={sections}
     />
   );

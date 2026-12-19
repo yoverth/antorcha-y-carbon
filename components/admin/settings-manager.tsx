@@ -163,8 +163,8 @@ export default function SettingsManager() {
             />
             <p className="text-xs text-muted-foreground">
               Este mensaje se aplica únicamente al botón circular flotante
-              global de WhatsApp. Los mensajes automáticos del carrito, platos y
-              promociones se mantienen intactos.
+              global de WhatsApp. Los mensajes automáticos del carrito a
+              domicilio y consulta de platos se mantienen intactos.
             </p>
           </div>
         </CardContent>

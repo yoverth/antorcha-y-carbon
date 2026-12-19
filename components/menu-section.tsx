@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bike, CupSoda, Flame, Layers, PlusCircle, Shell, Star, Sun, Utensils } from "lucide-react";
 import { useCart, type AddCartItemInput } from "@/components/cart-provider";
 import { useStore } from "@/components/store-provider";
 import {
-  STORE_CATEGORIES,
   buildWhatsAppLink,
+  doesProductBelongToCategory,
   formatCOP,
+  getCategoryMeta,
   getProductGallery,
   getProductPriceInfo,
   type PreparacionOption,
   type ProductTag,
+  type StoreCategoryMeta,
   type StoreProduct,
 } from "@/lib/store-data";
 import { toast } from "@/hooks/use-toast";
@@ -46,21 +49,44 @@ import { MdRestaurantMenu } from "react-icons/md";
 
 const CATEGORY_ICON_CLASS = "w-3.5 h-3.5 size-3.5 md:w-4 md:h-4 md:size-4";
 
-const CATEGORY_ICONS: Record<string, React.ReactNode> = {
-  carta: <MdRestaurantMenu className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  almuerzos: <FaUtensils className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  especiales: <FaStar className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  pescados: <FaFish className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  mariscos: <FaFish className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  picadas: <GiMeat className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  "menu-dia": (
-    <MdRestaurantMenu className={CATEGORY_ICON_CLASS} aria-hidden="true" />
+const ICON_BY_KEY: Record<string, React.ReactNode> = {
+  star: <Star className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  fish: <FaFish className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  shell: <Shell className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  flame: <Flame className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  beef: <GiMeat className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  utensils: <Utensils className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  layers: <Layers className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  sun: <Sun className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  "plus-circle": (
+    <PlusCircle className={CATEGORY_ICON_CLASS} aria-hidden="true" />
   ),
-  corrientes: <FaUtensils className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  parrilla: <FaFire className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  chuletas: <GiMeat className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
-  principios: <FaLeaf className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
+  "cup-soda": <CupSoda className={CATEGORY_ICON_CLASS} aria-hidden="true" />,
 };
+
+function getCategoryIcon(category: StoreCategoryMeta): React.ReactNode {
+  if (category.icon && ICON_BY_KEY[category.icon]) {
+    return ICON_BY_KEY[category.icon];
+  }
+  const text = `${category.id} ${category.name}`.toLowerCase();
+  if (text.includes("espec")) return ICON_BY_KEY.star;
+  if (text.includes("pesc")) return ICON_BY_KEY.fish;
+  if (text.includes("camar") || text.includes("marisc")) return ICON_BY_KEY.shell;
+  if (text.includes("arroz")) return ICON_BY_KEY.flame;
+  if (text.includes("carne") || text.includes("parril") || text.includes("asado")) {
+    return ICON_BY_KEY.beef;
+  }
+  if (text.includes("chulet")) return ICON_BY_KEY.utensils;
+  if (text.includes("picad")) return ICON_BY_KEY.layers;
+  if (text.includes("almuer")) return ICON_BY_KEY.sun;
+  if (text.includes("bebid") || text.includes("jugo") || text.includes("licor")) {
+    return ICON_BY_KEY["cup-soda"];
+  }
+  if (text.includes("salsa") || text.includes("adicion") || text.includes("princip")) {
+    return ICON_BY_KEY["plus-circle"];
+  }
+  return <MdRestaurantMenu className={CATEGORY_ICON_CLASS} aria-hidden="true" />;
+}
 
 const CATEGORY_TRIGGER_CLASS =
   "flex-none shrink-0 w-auto h-auto whitespace-nowrap flex items-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded-full border border-border bg-card/60 text-neutral-200 dark:text-neutral-200 hover:bg-secondary/80 hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground dark:data-[state=active]:border-primary transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
@@ -193,7 +219,7 @@ function MenuItemCard({
 
 export default function MenuSection() {
   const [activeTab, setActiveTab] = useState("todos");
-  const { products, settings, hydrated } = useStore();
+  const { categories, products, settings, hydrated } = useStore();
   const { addToCart } = useCart();
 
   const [selectedDish, setSelectedDish] = useState<StoreProduct | null>(null);
@@ -208,10 +234,48 @@ export default function MenuSection() {
   const prevActiveTabRef = useRef("todos");
   const pendingSearchOpenCleanupRef = useRef<(() => void) | null>(null);
 
-  const activeProducts = useMemo(
-    () => products.filter((item) => item.active !== false),
-    [products],
+  const activeCategories = useMemo(
+    () =>
+      [...categories]
+        .filter((cat) => cat.active !== false)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [categories],
   );
+
+  const inactiveCategorySlugs = useMemo(
+    () =>
+      new Set(
+        categories
+          .filter((cat) => cat.active === false)
+          .map((cat) => cat.slug),
+      ),
+    [categories],
+  );
+
+  const activeProducts = useMemo(
+    () =>
+      products.filter((item) => {
+        if (item.active === false) return false;
+        const resolvedCategory = getCategoryMeta(item.categoryId, categories);
+        if (
+          resolvedCategory &&
+          inactiveCategorySlugs.has(resolvedCategory.slug)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [products, categories, inactiveCategorySlugs],
+  );
+
+  useEffect(() => {
+    if (
+      activeTab !== "todos" &&
+      !activeCategories.some((cat) => cat.slug === activeTab)
+    ) {
+      setActiveTab("todos");
+    }
+  }, [activeCategories, activeTab]);
 
   const centerCategoryPill = useCallback((categoryId: string) => {
     const list = tabsListRef.current;
@@ -261,10 +325,11 @@ export default function MenuSection() {
         pendingSearchOpenCleanupRef.current = null;
       }
 
-      const hasMatchingCategory = STORE_CATEGORIES.some(
-        (cat) => cat.id === product.categoryId,
+      const matchedCategory = getCategoryMeta(
+        product.categoryId,
+        activeCategories,
       );
-      const targetTab = hasMatchingCategory ? product.categoryId : "todos";
+      const targetTab = matchedCategory ? matchedCategory.slug : "todos";
       setActiveTab(targetTab);
 
       let cancelled = false;
@@ -320,7 +385,7 @@ export default function MenuSection() {
         fallbackTimer = window.setTimeout(finishAndOpen, 550);
       }, 70);
     },
-    [centerCategoryPill, openDishModal],
+    [activeCategories, centerCategoryPill, openDishModal],
   );
 
   useEffect(() => {
@@ -473,6 +538,8 @@ export default function MenuSection() {
       name: selectedPrep
         ? `${selectedDish.name} - ${selectedPrep.nombre}`
         : selectedDish.name,
+      dishName: selectedDish.name,
+      preparation: selectedPrep?.nombre,
       price: activePrice,
       image:
         selectedPrep?.image ||
@@ -511,6 +578,10 @@ export default function MenuSection() {
             Descubre todos nuestros platos, preparados con ingredientes
             seleccionados y el sabor tradicional de la brasa nariñense.
           </p>
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs sm:text-sm font-medium text-primary">
+            <Bike className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Carta disponible para pedidos a Domicilio</span>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -539,23 +610,18 @@ export default function MenuSection() {
               <span>Todos</span>
             </TabsTrigger>
 
-            {STORE_CATEGORIES.map((category) => (
+            {activeCategories.map((category) => (
               <TabsTrigger
                 key={category.id}
-                value={category.id}
-                data-category-id={category.id}
+                value={category.slug}
+                data-category-id={category.slug}
                 onMouseDown={() => {
                   prevActiveTabRef.current = activeTab;
                 }}
-                onClick={() => handleCategoryTriggerClick(category.id)}
+                onClick={() => handleCategoryTriggerClick(category.slug)}
                 className={CATEGORY_TRIGGER_CLASS}
               >
-                {CATEGORY_ICONS[category.id] || (
-                  <MdRestaurantMenu
-                    className={CATEGORY_ICON_CLASS}
-                    aria-hidden="true"
-                  />
-                )}
+                {getCategoryIcon(category)}
                 <span className="hidden sm:inline">{category.name}</span>
                 <span className="sm:hidden">{category.shortName}</span>
               </TabsTrigger>
@@ -581,14 +647,18 @@ export default function MenuSection() {
               </div>
             </TabsContent>
 
-            {STORE_CATEGORIES.map((category) => {
-              const categoryItems = activeProducts.filter(
-                (item) => item.categoryId === category.id,
+            {activeCategories.map((category) => {
+              const categoryItems = activeProducts.filter((item) =>
+                doesProductBelongToCategory(
+                  item.categoryId,
+                  category,
+                  categories,
+                ),
               );
               return (
                 <TabsContent
                   key={category.id}
-                  value={category.id}
+                  value={category.slug}
                   className="mt-0"
                 >
                   {categoryItems.length === 0 ? (

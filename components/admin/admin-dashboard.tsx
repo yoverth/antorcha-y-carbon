@@ -5,15 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Bike,
   DatabaseBackup,
   ExternalLink,
   Eye,
   EyeOff,
+  Layers,
   Lock,
   LogOut,
   RotateCcw,
   Settings,
-  Tag,
   UtensilsCrossed,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,17 +37,17 @@ import { OFFICIAL_LOGO_URL } from "@/lib/brand";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useStore } from "@/components/store-provider";
 import ProductsManager from "@/components/admin/products-manager";
-import PromotionsManager from "@/components/admin/promotions-manager";
+import CategoriesManager from "@/components/admin/categories-manager";
 import SettingsManager from "@/components/admin/settings-manager";
 import { toast } from "@/hooks/use-toast";
 
 export default function AdminDashboard() {
   const {
+    categories,
     products,
-    promotions,
-    featuredBanner,
     isLoading,
     supabaseError,
+    categoriesTableAvailable,
     remoteCounts,
     importCatalogToSupabase,
     resetStoreToDefaults,
@@ -145,7 +146,7 @@ export default function AdminDashboard() {
       toast({
         title: "Menú importado a Supabase",
         description:
-          "Todos los platos, promociones y configuración inicial ya están guardados en la nube.",
+          "Las categorías, platos y configuración inicial ya están guardados en la nube.",
         className: "border-primary/50 bg-card text-foreground",
       });
     }
@@ -177,7 +178,7 @@ export default function AdminDashboard() {
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
                 Inicia sesión con tu cuenta de Supabase Auth para administrar
-                productos, imágenes, promociones y configuración.
+                categorías, productos, imágenes y configuración.
               </p>
             </div>
           </CardHeader>
@@ -274,14 +275,15 @@ export default function AdminDashboard() {
   }
 
   const activeProductsCount = products.filter((p) => p.active !== false).length;
-  const activePromotionsCount = promotions.filter(
-    (p) => p.active !== false,
+  const activeCategoriesCount = categories.filter(
+    (c) => c.active !== false,
   ).length;
   const needsInitialSeed =
     isSupabaseConfigured &&
     !isLoading &&
     !supabaseError &&
-    (remoteCounts.productos === 0 || remoteCounts.promociones === 0);
+    categoriesTableAvailable &&
+    (remoteCounts.categorias === 0 || remoteCounts.productos === 0);
 
   return (
     <main className="min-h-screen bg-background flex flex-col">
@@ -371,9 +373,9 @@ export default function AdminDashboard() {
                     Tablas vacías detectadas en Supabase
                   </h2>
                   <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                    Importa con un solo clic todos los platos, promociones,
-                    banner destacado y configuración inicial del sitio para
-                    administrarlos desde la nube.
+                    Importa con un solo clic las categorías, platos y
+                    configuración inicial del menú para administrarlos desde la
+                    nube.
                   </p>
                 </div>
               </div>
@@ -418,17 +420,17 @@ export default function AdminDashboard() {
             <CardContent className="p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  Promociones activas
+                  Categorías activas
                 </p>
                 <p className="text-2xl font-bold text-foreground mt-0.5">
-                  {activePromotionsCount}{" "}
+                  {activeCategoriesCount}{" "}
                   <span className="text-sm font-normal text-muted-foreground">
-                    / {promotions.length}
+                    / {categories.length}
                   </span>
                 </p>
               </div>
               <div className="w-10 h-10 rounded-lg bg-primary/15 flex items-center justify-center">
-                <Tag className="w-5 h-5 text-primary" />
+                <Layers className="w-5 h-5 text-primary" />
               </div>
             </CardContent>
           </Card>
@@ -437,10 +439,11 @@ export default function AdminDashboard() {
             <CardContent className="p-4 flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  Banner destacado
+                  Modalidad de pedidos
                 </p>
-                <p className="text-base font-semibold text-foreground mt-1 truncate">
-                  {featuredBanner.active ? featuredBanner.title : "Oculto"}
+                <p className="text-base font-semibold text-foreground mt-1 flex items-center gap-1.5">
+                  <Bike className="w-4 h-4 text-primary shrink-0" />
+                  <span>Solo Domicilio</span>
                 </p>
               </div>
 
@@ -461,8 +464,8 @@ export default function AdminDashboard() {
                       ¿Restaurar catálogo inicial en Supabase?
                     </AlertDialogTitle>
                     <AlertDialogDescription className="text-muted-foreground">
-                      Se sobrescribirán los productos, promociones y configuración
-                      en Supabase con los valores iniciales del sitio.
+                      Se reemplazarán las categorías, productos y configuración
+                      en Supabase con el catálogo inicial de las 10 categorías.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -476,7 +479,7 @@ export default function AdminDashboard() {
                           toast({
                             title: "Catálogo restaurado",
                             description:
-                              "Los datos en Supabase volvieron a sus valores originales.",
+                              "Las categorías, productos y configuración en Supabase se actualizaron al catálogo inicial.",
                           });
                         }
                       }}
@@ -502,11 +505,11 @@ export default function AdminDashboard() {
               Productos ({products.length})
             </TabsTrigger>
             <TabsTrigger
-              value="promociones"
+              value="categorias"
               className="flex-1 sm:flex-none px-5 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground cursor-pointer"
             >
-              <Tag className="w-4 h-4 mr-2" />
-              Promociones ({promotions.length})
+              <Layers className="w-4 h-4 mr-2" />
+              Categorías ({categories.length})
             </TabsTrigger>
             <TabsTrigger
               value="configuracion"
@@ -521,8 +524,8 @@ export default function AdminDashboard() {
             <ProductsManager />
           </TabsContent>
 
-          <TabsContent value="promociones" className="mt-6">
-            <PromotionsManager />
+          <TabsContent value="categorias" className="mt-6">
+            <CategoriesManager />
           </TabsContent>
 
           <TabsContent value="configuracion" className="mt-6">

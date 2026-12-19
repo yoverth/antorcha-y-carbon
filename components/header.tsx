@@ -4,7 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { HiOutlineMenu } from "react-icons/hi";
 import { FaShoppingCart } from "react-icons/fa";
 import { OFFICIAL_LOGO_URL } from "@/lib/brand";
@@ -15,7 +22,6 @@ import ProductSearchDialog from "@/components/product-search-dialog";
 
 const navLinks = [
   { href: "/#menu", label: "Menú" },
-  { href: "/#promociones", label: "Promociones" },
   { href: "/nosotros", label: "Nosotros" },
   { href: "/#ubicacion", label: "Ubicación" },
 ];
@@ -114,8 +120,17 @@ export default function Header() {
                     <HiOutlineMenu className="w-6 h-6" aria-hidden="true" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="right" className="bg-background border-border">
-                  <div className="flex flex-col gap-6 mt-8">
+                <SheetContent
+                  side="right"
+                  className="bg-background border-border px-6 py-6"
+                >
+                  <SheetHeader className="sr-only">
+                    <SheetTitle>Menú de navegación</SheetTitle>
+                    <SheetDescription>
+                      Enlaces de navegación principales de Antorcha y Carbones.
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="flex flex-col gap-6 mt-6">
                     {navLinks.map((link) => (
                       <Link
                         key={link.href}

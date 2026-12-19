@@ -31,9 +31,9 @@ interface ProductSearchDialogProps {
 
 const QUICK_SEARCH_CHIPS = [
   "Pescados",
-  "A la Parrilla",
-  "Mariscos",
-  "Chuletas",
+  "Carnes",
+  "Camarones",
+  "Picadas",
   "Almuerzos",
 ];
 
@@ -44,7 +44,7 @@ export default function ProductSearchDialog({
   open,
   onOpenChange,
 }: ProductSearchDialogProps) {
-  const { products, isLoading } = useStore();
+  const { categories, products, isLoading } = useStore();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -66,9 +66,27 @@ export default function ProductSearchDialog({
     return () => cancelAnimationFrame(frameId);
   }, [open]);
 
+  const inactiveCategorySlugs = useMemo(
+    () =>
+      new Set(
+        categories
+          .filter((cat) => cat.active === false)
+          .map((cat) => cat.slug),
+      ),
+    [categories],
+  );
+
   const activeProducts = useMemo(
-    () => products.filter((item) => item.active !== false),
-    [products],
+    () =>
+      products.filter((item) => {
+        if (item.active === false) return false;
+        const resolvedCat = getCategoryMeta(item.categoryId, categories);
+        if (resolvedCat && inactiveCategorySlugs.has(resolvedCat.slug)) {
+          return false;
+        }
+        return true;
+      }),
+    [products, categories, inactiveCategorySlugs],
   );
 
   const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
@@ -91,7 +109,7 @@ export default function ProductSearchDialog({
     const scored: { product: StoreProduct; score: number }[] = [];
 
     for (const product of activeProducts) {
-      const category = getCategoryMeta(product.categoryId);
+      const category = getCategoryMeta(product.categoryId, categories);
       const nameNorm = normalizeSearchText(product.name);
       const descNorm = normalizeSearchText(product.descripcion || "");
       const catNorm = normalizeSearchText(
@@ -311,7 +329,10 @@ export default function ProductSearchDialog({
             <div className="space-y-2">
               {filteredResults.map((product, index) => {
                 const gallery = getProductGallery(product);
-                const categoryMeta = getCategoryMeta(product.categoryId);
+                const categoryMeta = getCategoryMeta(
+                  product.categoryId,
+                  categories,
+                );
                 const categoryLabel =
                   categoryMeta?.name || product.subcategoria || "Menú";
                 const { priceLabel, hasConfirmedPrice } =
