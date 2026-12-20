@@ -17,33 +17,51 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : "http://localhost:3000");
+const siteUrl = "https://www.antorchaycarbones.com";
+const seoTitle =
+  "Antorcha y Carbones - Cocinando con amor para alimentar tu alma";
+const seoDescription =
+  "Restaurante en Pasto, Nariño (Parque Bolívar). Carnes a la parrilla, cocina colombiana, arroces y almuerzos preparados al carbón. Consulta nuestro menú y pide por WhatsApp.";
+const ogImageUrl = `${siteUrl}/og-image.jpg`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Antorcha y Carbones - El Brillo del Hogar en Pasto",
-  description:
-    "Antorcha y Carbones: restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño. Donde la brasa se encuentra con la tradición.",
+  title: seoTitle,
+  description: seoDescription,
   generator: "v0.app",
+  alternates: {
+    canonical: `${siteUrl}/`,
+  },
   icons: {
     icon: "/logo_antorcha_carbon.png",
     shortcut: "/logo_antorcha_carbon.png",
     apple: "/logo_antorcha_carbon.png",
   },
   openGraph: {
-    title: "Antorcha y Carbones - El Brillo del Hogar en Pasto",
-    description:
-      "Antorcha y Carbones: restaurante de parrilla tradicional en Pasto, Nariño. Sabor ancestral forjado en el corazón de Nariño.",
+    type: "website",
+    locale: "es_CO",
+    siteName: "Antorcha y Carbones",
+    url: `${siteUrl}/`,
+    title: seoTitle,
+    description: seoDescription,
     images: [
       {
-        url: "/logo_antorcha_carbon.png",
-        alt: "Logo oficial de Antorcha y Carbones",
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
+        alt: seoTitle,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: seoTitle,
+    description: seoDescription,
+    images: [
+      {
+        url: ogImageUrl,
+        alt: seoTitle,
       },
     ],
   },
