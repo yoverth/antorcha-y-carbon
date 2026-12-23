@@ -75,6 +75,31 @@ create table if not exists public.promociones (
   updated_at timestamptz not null default now()
 );
 
+-- Promoción destacada activa por defecto (desactiva promociones heredadas si aún no existe promo-soda-gratis)
+do $$
+begin
+  if not exists (select 1 from public.promociones where id = 'promo-soda-gratis') then
+    update public.promociones set active = false, updated_at = now();
+    insert into public.promociones (
+      id, is_banner, title, description, discount, image, valid_until, badge, badge_color, conditions, active, sort_order
+    )
+    values (
+      'promo-soda-gratis',
+      false,
+      '¡Compra, Disfruta y Ahorra!',
+      'Por compras de más de $100.000, llévate una SODA ¡GRATIS!',
+      'GRATIS',
+      '',
+      'Compras mayores a $100.000',
+      'Obsequio Especial',
+      'primary',
+      'Válido por compras superiores a $100.000 COP. Aplica una soda gratis por pedido.',
+      true,
+      -2
+    );
+  end if;
+end $$;
+
 -- 4. Tabla de Configuración Global (public.configuracion, fila única id = 1)
 create table if not exists public.configuracion (
   id integer primary key default 1 check (id = 1),

@@ -10,6 +10,7 @@ import {
 import {
   INITIAL_SITE_SETTINGS,
   INITIAL_STORE_STATE,
+  SODA_GRATIS_PROMO_ID,
   deriveCategoryShortName,
   sanitizeWhatsappPhone,
   toCategorySlug,
@@ -25,6 +26,7 @@ import {
   deleteCategoryInSupabase,
   deleteProductInSupabase,
   deletePromotionInSupabase,
+  ensureSodaPromotionMigrationInSupabase,
   fetchStoreFromSupabase,
   importInitialCatalogToSupabase,
   saveCategoryInSupabase,
@@ -55,8 +57,10 @@ interface StoreContextValue {
   isLoading: boolean;
   supabaseError: string | null;
   categoriesTableAvailable: boolean;
+  needsPromoMigration: boolean;
   remoteCounts: RemoteCounts;
   refreshStore: () => Promise<void>;
+  migratePromotionsToSodaOnly: () => Promise<boolean>;
   addCategory: (
     category: Omit<StoreCategoryMeta, "id" | "slug"> & {
       id?: string;
@@ -147,6 +151,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
   const [categoriesTableAvailable, setCategoriesTableAvailable] =
     useState(true);
+  const [needsPromoMigration, setNeedsPromoMigration] = useState(false);
   const [remoteCounts, setRemoteCounts] = useState<RemoteCounts>({
     categorias: INITIAL_STORE_STATE.categories.length,
     productos: INITIAL_STORE_STATE.products.length,
@@ -166,10 +171,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         state: fetchedState,
         remoteCounts: counts,
         categoriesTableAvailable: hasCatTable,
+        needsPromoMigration: pendingPromoMigration,
       } = await fetchStoreFromSupabase();
       setState(fetchedState);
       setRemoteCounts(counts);
       setCategoriesTableAvailable(hasCatTable);
+      setNeedsPromoMigration(pendingPromoMigration);
       setSupabaseError(null);
     } catch (error) {
       const message =
@@ -209,6 +216,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "configuracion" },
+        () => {
+          void refreshStore();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "promociones" },
         () => {
           void refreshStore();
         },
@@ -446,6 +460,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const migratePromotionsToSodaOnly = useCallback(async (): Promise<boolean> => {
+    try {
+      await ensureSodaPromotionMigrationInSupabase();
+      await refreshStore();
+      return true;
+    } catch (error) {
+      showErrorToast("Error al sincronizar promociones", error);
+      return false;
+    }
+  }, [refreshStore]);
+
   const addPromotion = async (
     promoInput: Omit<StorePromotion, "id">,
   ): Promise<boolean> => {
@@ -455,6 +480,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
 
     try {
+      if (needsPromoMigration) {
+        await ensureSodaPromotionMigrationInSupabase();
+        setNeedsPromoMigration(false);
+      }
       await savePromotionInSupabase(newPromo, state.promotions.length);
       setState((prev) => ({
         ...prev,
@@ -484,7 +513,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
 
     try {
-      await savePromotionInSupabase(updatedPromo, existingIndex);
+      if (needsPromoMigration) {
+        await ensureSodaPromotionMigrationInSupabase();
+        setNeedsPromoMigration(false);
+      }
+      const sortOrder = id === SODA_GRATIS_PROMO_ID ? -2 : existingIndex;
+      await savePromotionInSupabase(updatedPromo, sortOrder);
       setState((prev) => ({
         ...prev,
         promotions: prev.promotions.map((promo) =>
@@ -500,6 +534,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deletePromotion = async (id: string): Promise<boolean> => {
     try {
+      if (needsPromoMigration) {
+        await ensureSodaPromotionMigrationInSupabase();
+        setNeedsPromoMigration(false);
+      }
       await deletePromotionInSupabase(id);
       setState((prev) => ({
         ...prev,
@@ -522,7 +560,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const nextActive = !current.active;
 
     try {
-      await updatePromotionActiveInSupabase(id, nextActive);
+      if (needsPromoMigration) {
+        await ensureSodaPromotionMigrationInSupabase();
+        setNeedsPromoMigration(false);
+      }
+      if (id === SODA_GRATIS_PROMO_ID) {
+        await savePromotionInSupabase({ ...current, active: nextActive }, -2);
+      } else {
+        await updatePromotionActiveInSupabase(id, nextActive);
+      }
       setState((prev) => ({
         ...prev,
         promotions: prev.promotions.map((promo) =>
@@ -649,8 +695,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         supabaseError,
         categoriesTableAvailable,
+        needsPromoMigration,
         remoteCounts,
         refreshStore,
+        migratePromotionsToSodaOnly,
         addCategory,
         updateCategory,
         deleteCategory,

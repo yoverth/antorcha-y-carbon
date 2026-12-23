@@ -5,6 +5,7 @@ import {
   INITIAL_PRODUCTS,
   INITIAL_PROMOTIONS,
   INITIAL_SITE_SETTINGS,
+  SODA_GRATIS_PROMO_ID,
   deriveCategoryShortName,
   getCategoryMeta,
   sanitizeWhatsappPhone,
@@ -31,6 +32,7 @@ export interface FetchedSupabaseStore {
     hasConfiguracion: boolean;
   };
   categoriesTableAvailable: boolean;
+  needsPromoMigration: boolean;
 }
 
 interface CategoriaRow {
@@ -286,12 +288,15 @@ function mapRowToPromotion(row: PromocionRow): StorePromotion {
     id: row.id,
     title: row.title,
     description: row.description || "",
-    discount: row.discount || "0%",
+    discount: row.discount?.trim() || "",
     originalPrice:
       typeof row.original_price === "number" ? row.original_price : undefined,
     promoPrice:
       typeof row.promo_price === "number" ? row.promo_price : undefined,
-    image: row.image || "/placeholder.svg",
+    image:
+      row.image && row.image.trim() !== "/placeholder.svg"
+        ? row.image.trim()
+        : "",
     validUntil: row.valid_until || "",
     badge: row.badge || "Especial",
     badgeColor,
@@ -306,11 +311,11 @@ function mapPromotionToRow(promo: StorePromotion, sortOrder = 0) {
     is_banner: false,
     title: promo.title,
     description: promo.description,
-    discount: promo.discount,
+    discount: promo.discount || "",
     original_price:
       typeof promo.originalPrice === "number" ? promo.originalPrice : null,
     promo_price: typeof promo.promoPrice === "number" ? promo.promoPrice : null,
-    image: promo.image,
+    image: promo.image?.trim() || "",
     valid_until: promo.validUntil,
     badge: promo.badge,
     badge_color: promo.badgeColor,
@@ -416,6 +421,7 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
         hasConfiguracion: true,
       },
       categoriesTableAvailable: true,
+      needsPromoMigration: false,
     };
   }
 
@@ -481,14 +487,33 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
           .sort((a, b) => a.sortOrder - b.sortOrder)
       : INITIAL_CATEGORIES;
 
+  const hasSodaPromoInDb = promocionRows.some(
+    (row) => row.id === SODA_GRATIS_PROMO_ID,
+  );
+  const needsPromoMigration = !promoRes.error && !hasSodaPromoInDb;
+
+  const rawPromotions = promoCardRows.map(mapRowToPromotion);
+  const rawBanner = bannerRow
+    ? mapRowToBanner(bannerRow)
+    : INITIAL_FEATURED_BANNER;
+
+  const promotions = hasSodaPromoInDb
+    ? rawPromotions
+    : [
+        ...INITIAL_PROMOTIONS,
+        ...rawPromotions.map((promo) => ({ ...promo, active: false })),
+      ];
+
+  const featuredBanner = hasSodaPromoInDb
+    ? rawBanner
+    : { ...rawBanner, active: false };
+
   return {
     state: {
       categories,
       products: productoRows.map(mapRowToProduct),
-      promotions: promoCardRows.map(mapRowToPromotion),
-      featuredBanner: bannerRow
-        ? mapRowToBanner(bannerRow)
-        : INITIAL_FEATURED_BANNER,
+      promotions,
+      featuredBanner,
       settings: mapRowToSettings(configRow),
     },
     remoteCounts: {
@@ -498,6 +523,7 @@ export async function fetchStoreFromSupabase(): Promise<FetchedSupabaseStore> {
       hasConfiguracion: Boolean(configRow),
     },
     categoriesTableAvailable,
+    needsPromoMigration,
   };
 }
 
@@ -624,6 +650,39 @@ export async function saveFeaturedBannerInSupabase(
 
   if (error) {
     throw new Error(`No se pudo guardar el banner: ${error.message}`);
+  }
+}
+
+/**
+ * Deactivates any legacy promotions in `public.promociones` and inserts `promo-soda-gratis`
+ * as the sole active promotion without deleting older rows.
+ */
+export async function ensureSodaPromotionMigrationInSupabase(): Promise<void> {
+  await requireAuthenticatedAdmin();
+  const now = new Date().toISOString();
+
+  const { error: deactivateError } = await supabase
+    .from("promociones")
+    .update({ active: false, updated_at: now })
+    .neq("id", SODA_GRATIS_PROMO_ID);
+
+  if (deactivateError && !isMissingTableError(deactivateError)) {
+    throw new Error(
+      `No se pudieron desactivar las promociones anteriores: ${deactivateError.message}`,
+    );
+  }
+
+  const sodaPromo = INITIAL_PROMOTIONS[0];
+  if (!sodaPromo) return;
+
+  const { error: upsertError } = await supabase
+    .from("promociones")
+    .upsert(mapPromotionToRow(sodaPromo, -2), { onConflict: "id" });
+
+  if (upsertError && !isMissingTableError(upsertError)) {
+    throw new Error(
+      `No se pudo crear la promoción de soda gratis: ${upsertError.message}`,
+    );
   }
 }
 

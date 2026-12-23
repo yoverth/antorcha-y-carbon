@@ -30,8 +30,18 @@ export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { totalItems } = useCart();
-  const { settings } = useStore();
+  const { settings, promotions, featuredBanner } = useStore();
   const reservationHref = buildWhatsAppLink(settings.whatsappPhone);
+  const hasActivePromotions =
+    promotions.some((promo) => promo.active !== false) ||
+    (featuredBanner.active !== false && featuredBanner.title.trim().length > 0);
+  const resolvedNavLinks = hasActivePromotions
+    ? [
+        navLinks[0],
+        { href: "/#promociones", label: "Promociones" },
+        ...navLinks.slice(1),
+      ]
+    : navLinks;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50">
@@ -40,25 +50,25 @@ export default function Header() {
           {/* Logo */}
           <Link
             href="/"
-            className="flex items-center gap-1.5 sm:gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="flex items-center gap-1.5 sm:gap-2 min-w-0 sm:shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
           >
             <img
               src={OFFICIAL_LOGO_URL}
               alt="Logo de Antorcha y Carbones"
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0"
             />
-            <span className="font-serif text-[12px] sm:text-lg font-bold tracking-normal sm:tracking-wide text-foreground truncate">
+            <span className="font-serif text-[12px] sm:text-[15px] lg:text-lg font-bold tracking-normal lg:tracking-wide text-foreground truncate sm:whitespace-nowrap">
               ANTORCHA Y CARBONES
             </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
+          <div className="hidden md:flex items-center gap-3 lg:gap-6">
+            {resolvedNavLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-sm text-neutral-300 hover:text-foreground transition-colors rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                className="whitespace-nowrap text-[13px] lg:text-sm text-neutral-300 hover:text-foreground transition-colors rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
                 {link.label}
               </Link>
@@ -131,7 +141,7 @@ export default function Header() {
                     </SheetDescription>
                   </SheetHeader>
                   <div className="flex flex-col gap-6 mt-6">
-                    {navLinks.map((link) => (
+                    {resolvedNavLinks.map((link) => (
                       <Link
                         key={link.href}
                         href={link.href}

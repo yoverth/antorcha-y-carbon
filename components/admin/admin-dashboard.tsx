@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Gift,
   Layers,
   Lock,
   LogOut,
@@ -38,6 +39,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useStore } from "@/components/store-provider";
 import ProductsManager from "@/components/admin/products-manager";
 import CategoriesManager from "@/components/admin/categories-manager";
+import PromotionsManager from "@/components/admin/promotions-manager";
 import SettingsManager from "@/components/admin/settings-manager";
 import { toast } from "@/hooks/use-toast";
 
@@ -45,15 +47,19 @@ export default function AdminDashboard() {
   const {
     categories,
     products,
+    promotions,
     isLoading,
     supabaseError,
     categoriesTableAvailable,
+    needsPromoMigration,
     remoteCounts,
     importCatalogToSupabase,
+    migratePromotionsToSodaOnly,
     resetStoreToDefaults,
   } = useStore();
 
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const hasAutoMigratedPromosRef = useRef(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -95,6 +101,20 @@ export default function AdminDashboard() {
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      !adminEmail ||
+      !isSupabaseConfigured ||
+      isLoading ||
+      !needsPromoMigration ||
+      hasAutoMigratedPromosRef.current
+    ) {
+      return;
+    }
+    hasAutoMigratedPromosRef.current = true;
+    void migratePromotionsToSodaOnly();
+  }, [adminEmail, isLoading, needsPromoMigration, migratePromotionsToSodaOnly]);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -496,7 +516,7 @@ export default function AdminDashboard() {
 
         {/* Main Navigation Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="bg-card border border-border p-1 h-auto w-full sm:w-auto">
+          <TabsList className="bg-card border border-border p-1 h-auto w-full sm:w-auto flex-wrap">
             <TabsTrigger
               value="productos"
               className="flex-1 sm:flex-none px-5 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground cursor-pointer"
@@ -510,6 +530,13 @@ export default function AdminDashboard() {
             >
               <Layers className="w-4 h-4 mr-2" />
               Categorías ({categories.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="promociones"
+              className="flex-1 sm:flex-none px-5 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground cursor-pointer"
+            >
+              <Gift className="w-4 h-4 mr-2" />
+              Promociones ({promotions.filter((p) => p.active !== false).length}/{promotions.length})
             </TabsTrigger>
             <TabsTrigger
               value="configuracion"
@@ -526,6 +553,10 @@ export default function AdminDashboard() {
 
           <TabsContent value="categorias" className="mt-6">
             <CategoriesManager />
+          </TabsContent>
+
+          <TabsContent value="promociones" className="mt-6">
+            <PromotionsManager />
           </TabsContent>
 
           <TabsContent value="configuracion" className="mt-6">

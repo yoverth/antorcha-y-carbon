@@ -1184,7 +1184,24 @@ export const INITIAL_FEATURED_BANNER: FeaturedBannerConfig = {
   conditions: [],
 };
 
-export const INITIAL_PROMOTIONS: StorePromotion[] = [];
+export const SODA_GRATIS_PROMO_ID = "promo-soda-gratis";
+
+export const INITIAL_PROMOTIONS: StorePromotion[] = [
+  {
+    id: SODA_GRATIS_PROMO_ID,
+    title: "¡Compra, Disfruta y Ahorra!",
+    description:
+      "Por compras de más de $100.000, llévate una SODA ¡GRATIS!",
+    discount: "GRATIS",
+    image: "",
+    validUntil: "Compras mayores a $100.000",
+    badge: "Obsequio Especial",
+    badgeColor: "primary",
+    conditions:
+      "Válido por compras superiores a $100.000 COP. Aplica una soda gratis por pedido.",
+    active: true,
+  },
+];
 
 export const INITIAL_SITE_SETTINGS: SiteSettings = {
   whatsappPhone: "573207850354",
